@@ -1,0 +1,91 @@
+{
+ "v": 1,
+ "name": "ソラ",
+ "gender": 0,
+ "job": "hero",
+ "lv": 8,
+ "xp": 45,
+ "hp": 62,
+ "gold": 62,
+ "items": {
+  "herb": 3,
+  "bell": 0,
+  "book": 0,
+  "charm": 0
+ },
+ "scrolls": {},
+ "color": 0,
+ "flags": {},
+ "titles": [],
+ "title": null,
+ "pos": {
+  "map": "town",
+  "x": 7,
+  "y": 8
+ },
+ "dun": null,
+ "combo": 0,
+ "review": [
+  "hj-frac-div",
+  "hj-frac-div",
+  "hj-frac-div",
+  "hj-frac-div",
+  "hj-frac-div",
+  "hj-frac-div",
+  "hj-frac-div"
+ ],
+ "stats": {
+  "battles": 9,
+  "correct": 11,
+  "wrong": 9,
+  "maxCombo": 5,
+  "mistakes": {},
+  "types": {
+   "hj-frac-mul": [
+    7,
+    1
+   ],
+   "hj-frac-one-minus": [
+    2,
+    1
+   ],
+   "hj-frac-int": [
+    1,
+    0
+   ],
+   "hj-frac-add-one": [
+    1,
+    0
+   ],
+   "hj-frac-div": [
+    0,
+    7
+   ]
+  }
+ },
+ "days": {
+  "last": "2026-12-25",
+  "streak": 1
+ },
+ "sound": false,
+ "dpad": false,
+ "figChoice": false,
+ "otomo": {
+  "cur": "dangomushi",
+  "dex": {
+   "dangomushi": 1
+  },
+  "wins": {
+   "tokage": 4
+  },
+  "first": 3
+ },
+ "seen": {
+  "movie": 1,
+  "news": 1
+ },
+ "revenge": {
+  "t": "hj-frac-div",
+  "s": "13p9a25"
+ }
+}
