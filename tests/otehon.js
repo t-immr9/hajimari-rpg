@@ -200,7 +200,7 @@ async function main() {
       fails += bad; if (lines.length) console.log(lines.join('\n'));
     }
   };
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2))) }, worker));      // 同時に 動かす Chrome は 4つまで
+  await worker();      // ブラウザは 1つずつ
   console.log(fails ? '  ✗ お手本(ブラウザ): ' + fails + ' 件の 失敗' : '  ✓ お手本(ブラウザ): すべて合格(' + checks + ' 件)');
   return fails;
 }

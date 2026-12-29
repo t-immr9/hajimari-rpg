@@ -11,7 +11,7 @@
  * Chrome(または Edge)を 画面なしで 動かす。見つからないときは「とばす」。MATHRPG_OTO=0 で とばせる(tests/check.js から)
  * ============================================================ */
 'use strict';
-const os = require('os'), fs = require('fs'), path = require('path'), { pathToFileURL } = require('url'), ARG = process.argv[2], HAKARU_ONLY = ARG === 'hakaru', ONLY = HAKARU_ONLY ? undefined : ARG; process.argv.length = 2; if (ONLY) process.argv.push(ONLY);
+const fs = require('fs'), path = require('path'), { pathToFileURL } = require('url'), ARG = process.argv[2], HAKARU_ONLY = ARG === 'hakaru', ONLY = HAKARU_ONLY ? undefined : ARG; process.argv.length = 2; if (ONLY) process.argv.push(ONLY);
 const M = require('../engine.js'), { inChrome, findChrome } = require('./movie.js'), LOAD = require('./load.js'), IDS = (ONLY ? [ONLY] : LOAD.files()).filter(function (id) { return M.courses[id].oto; });
 const J = JSON.stringify, BASE = pathToFileURL(path.join(__dirname, '..', 'index.html')).href, SONGS = ['town', 'field', 'dungeon', 'battle', 'boss', 'movie']; let checks = 0, fails = 0;
 const ok = function (c, t) { checks++; if (!c) { fails++; console.log('  ✗ ' + t); } return !!c; };
@@ -183,9 +183,8 @@ const plainJob = async function (c) {
   });
   const exe = findChrome(); if (!exe || typeof WebSocket === 'undefined') { console.log('  Chrome / Edge が 見つからないので、ブラウザの 検査は とばす'); process.exit(fails ? 1 : 0); }
   const jobs = []; if (!HAKARU_ONLY) { ['boss', 'battle'].forEach(function (s) { IDS.forEach(function (id) { jobs.push(sceneJob(id, s)); }); }); jobs.push(changeJob, plainJob); ['town', 'field', 'dungeon', 'movie'].forEach(function (s) { IDS.forEach(function (id) { jobs.push(sceneJob(id, s)); }); }); } SONGS.forEach(function (s) { IDS.forEach(function (id) { jobs.push(loudJob(id, s)); }); });
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2))) }, function () {      // ブラウザの 開け閉めは おそいので、1つを 使い回す
-    return inChrome(exe, async function (c) { while (jobs.length) { const j = jobs.shift(); try { await j(c); } catch (e) { ok(false, '検査が 動かない: ' + (e.stack || e)); } for (const un of HOOKS.get(c) || []) await un().catch(function () { /* もう はずした */ }); HOOKS.delete(c); } }, ok);
-  })); loudCheck();
+  await inChrome(exe, async function (c) { while (jobs.length) { const j = jobs.shift(); try { await j(c); } catch (e) { ok(false, '検査が 動かない: ' + (e.stack || e)); } for (const un of HOOKS.get(c) || []) await un().catch(function () { /* もう はずした */ }); HOOKS.delete(c); } }, ok); loudCheck();      // 1つの ブラウザを 使い回す
+
   if (!HAKARU_ONLY) { const l = Object.keys(PEAK).sort(function (a, b) { return PEAK[b][0] - PEAK[a][0]; }); console.log('  1度に 鳴る(0.25秒 先の 予約を ふくむ)音の もとの 数: ' + l.slice(0, 4).map(function (k) { return k + ' ' + PEAK[k][0] + '(つないだ 部品 ぜんぶ ' + PEAK[k][1] + ')'; }).join('、')); }
   console.log((fails ? '  ✗ 曲と 楽器: ' + fails + ' 件の 失敗(' : '  ✓ 曲と 楽器: すべて合格(') + checks + ' 件、' + Math.round((Date.now() - t0) / 1000) + '秒)'); process.exit(fails ? 1 : 0);
 })();

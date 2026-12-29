@@ -193,11 +193,11 @@ async function main() {
   console.log('\n■ 有理化していない 答え(ブラウザ。' + path.basename(exe) + ')');
   let fails = 0, checks = 0; const table = {}, BT = bossTypes(), jobs = [], base = !process.argv[2] || process.argv[2] === CID;
   const ok = function (x, msg) { checks++; if (!x) { fails++; console.log('  ✗ ' + msg); } return x; };
-  /* 仕事を ならべて、Chrome 5つで 分ける(長い ものから) */
+  /* 仕事を ならべて、1つの Chrome で 順に 調べる */
   if (base) jobs.push(function (c) { return bossFlow(c, ok); });
   if (base) PLACES.forEach(function (pl) { table[pl[0]] = {}; (pl[3] ? CASES : [C5, C3]).forEach(function (cs) { jobs.push(async function (c) { table[pl[0]][cs[0]] = await one(c, ok, pl, cs); }); }); });
   BT.forEach(function (b) { jobs.push(function (c) { return bossType(c, ok, b); }); });
-  await Promise.all([0, 1, 2, 3, 4].map(function () { return inChrome(exe, async function (c) { await c.size(320, 568, 2); while (jobs.length) await jobs.shift()(c); }, ok); }));
+  await inChrome(exe, async function (c) { await c.size(320, 568, 2); while (jobs.length) await jobs.shift()(c); }, ok);
   ok(jobs.length === 0, '全部の 仕事が 終わる');
   if (base) ['RPG ザコ戦'].forEach(function (p) { const t = table[p]; ok(!!t['2/√5'] && t['2/√5'] === t['2√5/5'] && t['1/√3'] === t['√3/3'], p + ': ごほうびが 同じ ' + JSON.stringify(t)); });
   if (base) PLACES.forEach(function (p) { console.log('  ' + p[0] + ': 2/√5 → ' + table[p[0]]['2/√5'] + '、1/√3 → ' + table[p[0]]['1/√3']); });

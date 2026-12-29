@@ -1858,7 +1858,7 @@ ids.filter(cid => SPEC[cid].save).forEach(cid => tryDo('tests/courses/' + cid + 
 /* 入力画面の 置き場所(画面の大きさごと)。Chrome / Edge を 画面なしで 動かす 別の検査(tests/layout.js)。
    Chrome が ない パソコンでは とばす。MATHRPG_LAYOUT=0 で とばせる(急ぐとき)。 */
 if (process.env.MATHRPG_LAYOUT !== '0') {
-  const lr = spawnSync(process.execPath, [path.join(__dirname, 'layout.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 900000 });
+  const lr = spawnSync(process.execPath, [path.join(__dirname, 'layout.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
   checks++;
   if (lr.status !== 0) { fails++; console.log('  ✗ 入力画面の 置き場所の検査に 失敗(上の ✗ を 見る。node tests/layout.js で くりかえせる)'); }
 } else console.log('\n■ 入力画面の 置き場所: MATHRPG_LAYOUT=0 なので とばした');
@@ -1866,7 +1866,7 @@ if (process.env.MATHRPG_LAYOUT !== '0') {
 /* 修行: ダンジョンの 入口の「修行する」(ブラウザ。tests/shugyo.js)。問題・ポイント欄・同じ型を もう一度・経験値・ゴールドを 調べる。
    Chrome が ない パソコンでは とばす。MATHRPG_SHUGYO=0 で とばせる */
 if (process.env.MATHRPG_SHUGYO !== '0') {
-  const sr = spawnSync(process.execPath, [path.join(__dirname, 'shugyo.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 900000 });
+  const sr = spawnSync(process.execPath, [path.join(__dirname, 'shugyo.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
   checks++;
   if (sr.status !== 0) { fails++; console.log('  ✗ 修行(ブラウザ)の 検査に 失敗(node tests/shugyo.js で くりかえせる)'); }
 } else console.log('\n■ 修行(ブラウザ): MATHRPG_SHUGYO=0 なので とばした');
@@ -1874,7 +1874,7 @@ if (process.env.MATHRPG_SHUGYO !== '0') {
 /* リベンジ: 本物の 戦闘・閉じて 開き直し・「リベンジ成功!」の 画面(ブラウザ。tests/revenge.js)。
    Chrome が ない パソコンでは とばす。MATHRPG_REVENGE=0 で とばせる */
 if (process.env.MATHRPG_REVENGE !== '0') {
-  const rr = spawnSync(process.execPath, [path.join(__dirname, 'revenge.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 900000 });
+  const rr = spawnSync(process.execPath, [path.join(__dirname, 'revenge.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
   checks++;
   if (rr.status !== 0) { fails++; console.log('  ✗ リベンジ(ブラウザ)の 検査に 失敗(node tests/revenge.js で くりかえせる)'); }
 } else console.log('\n■ リベンジ(ブラウザ): MATHRPG_REVENGE=0 なので とばした');
@@ -1924,7 +1924,7 @@ section('有理化していない 正しい 値: 全コースの ボスの 型�
 /* 有理化していない 答え: RPG の 戦闘で 本物の キーから 入れる(ブラウザ。tests/unrat.js)。
    Chrome が ない パソコンでは とばす。MATHRPG_UNRAT=0 で とばせる */
 if (process.env.MATHRPG_UNRAT !== '0') {
-  const ur = spawnSync(process.execPath, [path.join(__dirname, 'unrat.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 600000 });
+  const ur = spawnSync(process.execPath, [path.join(__dirname, 'unrat.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
   checks++;
   if (ur.status !== 0) { fails++; console.log('  ✗ 有理化していない 答え(ブラウザ)の 検査に 失敗(node tests/unrat.js で くりかえせる)'); }
 } else console.log('\n■ 有理化していない 答え(ブラウザ): MATHRPG_UNRAT=0 なので とばした');
@@ -1932,7 +1932,7 @@ if (process.env.MATHRPG_UNRAT !== '0') {
 /* おとも: 助け・仲間に なるところ・マップ・図鑑・上の らん(ブラウザ。tests/otomo.js)。
    Chrome が ない パソコンでは とばす。MATHRPG_OTOMO=0 で とばせる */
 if (process.env.MATHRPG_OTOMO !== '0') {
-  const or = spawnSync(process.execPath, [path.join(__dirname, 'otomo.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 900000 });
+  const or = spawnSync(process.execPath, [path.join(__dirname, 'otomo.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
   checks++;
   if (or.status !== 0) { fails++; console.log('  ✗ おとも(ブラウザ)の 検査に 失敗(node tests/otomo.js で くりかえせる)'); }
 } else console.log('\n■ おとも(ブラウザ): MATHRPG_OTOMO=0 なので とばした');
@@ -1940,7 +1940,7 @@ if (process.env.MATHRPG_OTOMO !== '0') {
 /* オープニング・メニューの 12項目・お知らせ(ブラウザ。tests/movie.js)。
    Chrome が ない パソコンでは とばす。MATHRPG_MOVIE=0 で とばせる */
 if (process.env.MATHRPG_MOVIE !== '0') {
-  const mr = spawnSync(process.execPath, [path.join(__dirname, 'movie.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 900000 });
+  const mr = spawnSync(process.execPath, [path.join(__dirname, 'movie.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
   checks++;
   if (mr.status !== 0) { fails++; console.log('  ✗ オープニング(ブラウザ)の 検査に 失敗(node tests/movie.js で くりかえせる)'); }
 } else console.log('\n■ オープニング(ブラウザ): MATHRPG_MOVIE=0 なので とばした');
@@ -1948,7 +1948,7 @@ if (process.env.MATHRPG_MOVIE !== '0') {
 /* おしまい: さいごの ボスに 勝つ → 場面 → クリアの 画面 → 2つの ボタン・大地を えらぶ・前の セーブ(ブラウザ。tests/ending.js)。
    Chrome が ない パソコンでは とばす。MATHRPG_ENDING=0 で とばせる */
 if (process.env.MATHRPG_ENDING !== '0') {
-  const er = spawnSync(process.execPath, [path.join(__dirname, 'ending.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 600000 });
+  const er = spawnSync(process.execPath, [path.join(__dirname, 'ending.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
   checks++;
   if (er.status !== 0) { fails++; console.log('  ✗ おしまい(ブラウザ)の 検査に 失敗(node tests/ending.js で くりかえせる)'); }
 } else console.log('\n■ おしまい(ブラウザ): MATHRPG_ENDING=0 なので とばした');
@@ -1956,7 +1956,7 @@ if (process.env.MATHRPG_ENDING !== '0') {
 /* 長い 式の 折り返し: 全部の 型の 式が、行に 入らない ときに 「=」や + - の 前で 切れる(ブラウザ。tests/wrap.js)。
    Chrome が ない パソコンでは とばす。MATHRPG_WRAP=0 で とばせる */
 if (process.env.MATHRPG_WRAP !== '0') {
-  const wr = spawnSync(process.execPath, [path.join(__dirname, 'wrap.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 600000 });
+  const wr = spawnSync(process.execPath, [path.join(__dirname, 'wrap.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
   checks++;
   if (wr.status !== 0) { fails++; console.log('  ✗ 長い 式の 折り返し(ブラウザ)の 検査に 失敗(node tests/wrap.js で くりかえせる)'); }
 } else console.log('\n■ 長い 式の 折り返し(ブラウザ): MATHRPG_WRAP=0 なので とばした');
@@ -1964,7 +1964,7 @@ if (process.env.MATHRPG_WRAP !== '0') {
 /* お手本: 全部の 行と 図・練習・とばす・2回目は 出ない・メニュー・前の 版の セーブ(ブラウザ。tests/otehon.js)。
    Chrome が ない パソコンでは とばす。MATHRPG_OTEHON=0 で とばせる */
 if (process.env.MATHRPG_OTEHON !== '0') {
-  const hr = spawnSync(process.execPath, [path.join(__dirname, 'otehon.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 600000 });
+  const hr = spawnSync(process.execPath, [path.join(__dirname, 'otehon.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
   checks++;
   if (hr.status !== 0) { fails++; console.log('  ✗ お手本(ブラウザ)の 検査に 失敗(node tests/otehon.js で くりかえせる)'); }
 } else console.log('\n■ お手本(ブラウザ): MATHRPG_OTEHON=0 なので とばした');
@@ -1972,7 +1972,7 @@ if (process.env.MATHRPG_OTEHON !== '0') {
 /* ふりがな: 見え方・オンとオフ・設定・ほかの コースは そのまま(ブラウザ。tests/furigana.js)。
    Chrome が ない パソコンでは とばす。MATHRPG_FURIGANA=0 で とばせる */
 if (process.env.MATHRPG_FURIGANA !== '0') {
-  const fr = spawnSync(process.execPath, [path.join(__dirname, 'furigana.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 600000 });
+  const fr = spawnSync(process.execPath, [path.join(__dirname, 'furigana.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
   checks++;
   if (fr.status !== 0) { fails++; console.log('  ✗ ふりがな(ブラウザ)の 検査に 失敗(node tests/furigana.js で くりかえせる)'); }
 } else console.log('\n■ ふりがな(ブラウザ): MATHRPG_FURIGANA=0 なので とばした');
@@ -1980,10 +1980,16 @@ if (process.env.MATHRPG_FURIGANA !== '0') {
 /* 曲と 楽器: 正しい 曲が 正しい 楽器で 鳴る・くり返しの つなぎ目・大きさ・効果音・音の 部品が 使えない 機械(ブラウザ。tests/oto.js)。
    Chrome が ない パソコンでは とばす。MATHRPG_OTO=0 で とばせる */
 if (process.env.MATHRPG_OTO !== '0') {
-  const tr = spawnSync(process.execPath, [path.join(__dirname, 'oto.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 600000 });
+  const tr = spawnSync(process.execPath, [path.join(__dirname, 'oto.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
   checks++;
   if (tr.status !== 0) { fails++; console.log('  ✗ 曲と 楽器の 検査に 失敗(node tests/oto.js で くりかえせる)'); }
 } else console.log('\n■ 曲と 楽器: MATHRPG_OTO=0 なので とばした');
+
+/* 検査用の Chrome が 1つも 残っていない(tests/chrome.js)。残っていたら 失敗に して、止める */
+{
+  const cr = spawnSync(process.execPath, [path.join(__dirname, 'chrome.js')], { encoding: 'utf8', timeout: 180000 });
+  console.log('\n■ ' + ((cr.stdout || '').trim() || '検査用の Chrome を 数えられない')); ok(cr.status === 0 && /残り 0$/.test((cr.stdout || '').trim()), '検査の あとに Chrome が 残っていない');
+}
 
 console.log('\n' + (fails ? '✗ ' + fails + ' 件の 失敗(検査 ' + checks + ' 件)' : '✓ すべて合格(検査 ' + checks + ' 件)'));
 process.exit(fails ? 1 : 0);

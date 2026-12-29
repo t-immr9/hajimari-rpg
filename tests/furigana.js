@@ -11,7 +11,7 @@
  * 読みの 表と 文の 検査(500問ずつ)は tests/check.js。Chrome(または Edge)を 画面なしで 動かす。見つからないときは「とばす」。
  * ============================================================ */
 'use strict';
-const fs = require('fs'), path = require('path'), os = require('os');
+const fs = require('fs'), path = require('path');
 const M = require('../engine.js'), H = require('./movie.js'), J = JSON.stringify;      // movie.js が コースを 読む(ID を 書けば その 大地だけ)
 const CID = 'hj-kazu', KEY = M.furigana.KEY;
 /* 画面の 検査で 開く 所。tests/courses/<コースID>.js の screens に 書いて なければ コースから 決める(ボスは その ダンジョンの ボス、ムービーは 場面ごとの まん中) */
@@ -42,7 +42,7 @@ const LOOK = '(function () { const bad = [], V = { l: 0, t: 0, r: innerWidth, b:
   ' Array.from(top.querySelectorAll("button")).filter(seen).forEach(function (b) { if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1) bad.push("ボタンの 字が 切れる " + b.textContent); });' +
   ' if (document.documentElement.scrollWidth > innerWidth) bad.push("横に はみ出す"); return JSON.stringify({ n: rts.length, min: min, bad: bad.slice(0, 6), miss: (window.__noyomi || []).slice(0, 4) }); })()';
 
-/* 画面の 一覧。[名前, 出し方, ふりがなが 出る はず]。part = 0・1・2 に 分けて 同時に 調べる */
+/* 画面の 一覧。[名前, 出し方, ふりがなが 出る はず]。part = 0・1・2 に 分けて 調べる */
 const SCREENS = function (c, on, CID) {
   const C = M.courses[CID], P = placeOf(CID), LONG = P.longName, OH = M.otehon.list(C).length ? 1 : 0, NM = 11 + OH;      // NM: メニューの 項目の 数(お手本の ある コースは 1つ 多い)
   const go = async function (q, wait) { await c.go('?course=' + CID + '&furi=' + (on ? 1 : 0) + '&debug=' + q); if (!await c.until(wait, 9000)) throw new Error('画面が 出ない ' + q); };
@@ -174,7 +174,7 @@ async function main() {
       fails += bad; if (lines.length) console.log(lines.join('\n'));
     }
   };
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2))) }, worker));      // 同時に 動かす Chrome は 4つまで
+  await worker();      // ブラウザは 1つずつ
   console.log(fails ? '  ✗ ふりがな(ブラウザ): ' + fails + ' 件の 失敗' : '  ✓ ふりがな(ブラウザ): すべて合格(' + checks + ' 件)');
   return fails;
 }

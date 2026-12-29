@@ -95,7 +95,7 @@ async function main() {
   console.log('\n■ 長い 式の 折り返し(ブラウザ。' + path.basename(exe) + ')');
   let fails = 0, checks = 0; const ok = function (v, m) { checks++; if (!v && ++fails <= 12) console.log('  ✗ ' + m); return v; };
   const open = async function (c, cid, w, q) { await c.size(w, w === 320 ? 568 : 844, 1); await c.go('?course=' + cid + '&debug=ask:' + Object.keys(M.courses[cid].types)[0] + (q || '')); await c.until('document.querySelector("#msg .q")'); };
-  const exprs = H.inChrome(exe, async function (c) {
+  await H.inChrome(exe, async function (c) {
     for (const cid of Object.keys(M.courses)) for (const w of [320, 390]) {
       await open(c, cid, w); const R = JSON.parse(await c.ev('(' + page + ')(' + SEEDS + ',' + J(LONG) + ')')), f0 = fails; let n = 0;
       R.forEach(function (r) {
@@ -109,16 +109,15 @@ async function main() {
       if (fails === f0) console.log('  ✓ ' + cid + ' はば ' + w + ': 式 ' + R.length + ' 種類、2行 以上に なる もの ' + n);
     }
   }, ok);
-  const texts = Object.keys(M.courses).map(function (cid) {
-    return H.inChrome(exe, async function (c) {
+  for (const cid of Object.keys(M.courses)) {      // ブラウザは 1つずつ
+    await H.inChrome(exe, async function (c) {
       for (const w of [320, 390]) for (const on of M.courses[cid].furigana ? [true, false] : [false]) {
         await open(c, cid, w, '&furi=' + (on ? 1 : 0)); const r = JSON.parse(await c.ev('(' + textPage + ')(' + SEEDS + ',' + BREAKS + ',' + on + ')')), at = cid + ' ' + w + (on ? ' オン' : ' オフ'), f0 = fails;
         checks += r.n; ok(r.n > 300 && r.cut > 100, at + ' 調べた 文 ' + r.n + '・行の かわり目 ' + r.cut); r.bad.forEach(function (b) { ok(false, at + ' ' + b); });
         if (fails === f0) console.log('  ✓ ' + at + ': 文 ' + r.n + ' 種類、行の かわり目 ' + r.cut + '(言葉と 座標の とちゅうで かわらない)');
       }
     }, ok);
-  });
-  await Promise.all([exprs].concat(texts));      // Chrome は コースの 数 + 1(今は 4つ)
+  }
   console.log(fails ? '  ✗ 長い 式の 折り返し(ブラウザ): ' + fails + ' 件の 失敗' : '  ✓ 長い 式の 折り返し(ブラウザ): すべて合格(' + checks + ' 件)');
   return fails;
 }

@@ -9,7 +9,7 @@
  * MATHRPG_SHOTS=フォルダ で 画面写真も 残す。Chrome(または Edge)を 画面なしで 動かす。見つからないときは「とばす」。
  * ============================================================ */
 'use strict';
-const fs = require('fs'), path = require('path'), os = require('os');
+const fs = require('fs'), path = require('path');
 const M = require('../engine.js'), H = require('./movie.js'), LOAD = require('./load.js'), J = JSON.stringify;      // movie.js が コースを 読む(ID を 書けば その 大地だけ)
 const SIZES = [[390, 844], [375, 667], [360, 740], [320, 568]], sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 const LIST = LOAD.listed(), WARP = '部屋の中央に 帰りの魔法陣が あらわれた。', SOON = 'つぎの 大地は 準備中。できるまで まっててね。', NOTE = '大地ごとに、レベル1から 始まります。今の 記録は 消えません。';
@@ -182,7 +182,7 @@ async function main() {
       fails += bad; if (lines.length) console.log(lines.join('\n'));
     }
   };
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2))) }, worker));      // 同時に 動かす Chrome は 4つまで
+  await worker();      // ブラウザは 1つずつ
   console.log(fails ? '  ✗ おしまい(ブラウザ): ' + fails + ' 件の 失敗' : '  ✓ おしまい(ブラウザ): すべて合格(' + checks + ' 件)');
   return fails;
 }

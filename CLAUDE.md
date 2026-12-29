@@ -42,7 +42,7 @@
 | `courses/hj-oka.js` | 「はじまりの大地 ④ 形の丘」 |
 | `tests/check.js` | 自動テスト。全コースを調べ、`layout.js`・`shugyo.js` なども動かす。`node tests/check.js hj-kazu` なら、そのコースだけ |
 | `tests/courses/<コースID>.js` | その大地だけの表(重さ・おともの順・記録のことばの見本など)と検査。書き方は `docs/new-course.md` |
-| `tests/` のほかの検査 | `layout.js` 入力画面とカード、`shugyo.js` 修行、`unrat.js` 有理化、`revenge.js`・`otomo.js`・`movie.js`、`otehon.js` お手本、`furigana.js` ふりがな、`ending.js` おしまいと大地をえらぶ、`wrap.js` 長い式の折り返し、`oto.js` 曲と楽器。`load.js` は、どのコースを調べるかを決める |
+| `tests/` のほかの検査 | `layout.js` 入力画面とカード、`shugyo.js` 修行、`unrat.js` 有理化、`revenge.js`・`otomo.js`・`movie.js`、`otehon.js` お手本、`furigana.js` ふりがな、`ending.js` おしまいと大地をえらぶ、`wrap.js` 長い式の折り返し、`oto.js` 曲と楽器。`load.js` は、どのコースを調べるかを決める。`chrome.js` は、ブラウザを1つずつ起動して、必ず閉じる(ブラウザを使う検査は、必ずここを通す) |
 | `yomi.js` | ふりがなの読みの表(先生の資料の写し。手で直さない。足りない言葉はコースの `yomi` に書く。`docs/course-format.md` の「3d. ふりがな」) |
 | `docs/course-format.md` | コースファイルの書き方。書式を変えたら必ず更新 |
 | `docs/new-course.md` | 新しい大地を作る人が触ってよいファイルと、進め方 |
@@ -61,6 +61,10 @@
 5. **コース固有の内容を `engine.js` に書かない。** 単元名・敵・問題はコースファイルへ。エンジンを直すときは、既存の全コースのテストが通ることを確かめる。
 6. **セーブデータを壊さない。** 保存キーは `hajimari:<コースID>`。コースIDと、敵・ボス・特別称号・公式の巻物・おともの ID と並び順は、公開後は変えない・消さない(「記録のことば」がボス・称号・巻物・おともの並び順に依存する。足すときは末尾に足す)。**4つの大地とも公開したので、4つとも変えない。** `tests/courses/<コースID>.js` の `pw`・`pwOtomo`(記録のことばの見本)も書きかえない。セーブの項目を増やすときは `M.newState` に初期値を足せば、古いデータにも補われる。
 7. **音の初期設定はオフのまま。**
+8. **検査のブラウザ(headless の Chrome)を残さない。**(2026-12-29 先生の決定。100個以上残って、パソコンが重くなったため)
+   - 起動した Chrome は、成功・失敗・時間切れのどれでも、`try / finally` で必ず閉じる。自分で `spawn` せず、`tests/chrome.js` の `open` を使い、`finally` で `await B.close()` を呼ぶ。待つ処理は `B.limit(…)` で包む(8分で時間切れ)。
+   - 検査は同時に走らせず、1つずつ実行する。ブラウザも1つずつ起動する(`Promise.all` などで並べない)。ほかのフォルダの検査が動いているときは、終わってから始める。
+   - 検査を実行したら、`node tests/chrome.js` で「残り 0」を確かめる(`check.js` は最後に自動で確かめ、残っていたら失敗にする)。作業用に書いたスクリプトで Chrome を動かしたときも同じ。
 
 ## 短く残した決まり(くわしい文は docs)
 

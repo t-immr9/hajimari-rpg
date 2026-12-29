@@ -12,20 +12,12 @@
  * Chrome(または Edge)を 画面なしで 動かす(tests/revenge.js と 同じ しくみ)。見つからないときは「とばす」。
  * ============================================================ */
 'use strict';
-const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process'), { pathToFileURL } = require('url');
+const fs = require('fs'), path = require('path'), { pathToFileURL } = require('url');
 const M = require('../engine.js'), R = M.rules;
 const ROOT = path.join(__dirname, '..'), CID = 'hj-kazu';
 const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
-function findChrome() {
-  const c = [process.env.MATHRPG_CHROME,
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Google\\Chrome\\Application\\chrome.exe'),
-    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-    '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge'];
-  return c.find(function (p) { try { return p && fs.statSync(p).isFile(); } catch (e) { return false; } }) || null;
-}
+const { findChrome, open } = require('./chrome.js');      // ブラウザは 1つずつ 起動し、かならず 閉じる
 
 /* 1つのコースの 戦闘の 記録(debug=otomo)を 調べる。ok(条件, 文) */
 function checkBattles(C, res, ok) {
@@ -59,16 +51,10 @@ function checkBattles(C, res, ok) {
 
 /* 自分だけの Chrome(プロフィールも 別 = セーブも 別)を 1つ 起動して job を 動かし、かならず 閉じる */
 async function inChrome(exe, job, ok) {
-  const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'mathrpg-otomo-'));
-  const proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + prof, '--no-first-run', '--no-default-browser-check', '--disable-extensions',
-    '--allow-file-access-from-files', '--hide-scrollbars', '--force-device-scale-factor=1', 'about:blank'], { stdio: 'ignore' });
+  let B = null;
   try {
-    let port = null;
-    for (let i = 0; i < 150 && !port; i++) { await sleep(100); try { port = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); } catch (e) { /* まだ */ } }
-    if (!port) throw new Error('Chrome が 起動しない');
-    let list = null;
-    for (let i = 0; i < 50 && !(list && list.some(function (t) { return t.type === 'page'; })); i++) { try { list = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json(); } catch (e) { /* まだ */ } if (!list) await sleep(100); }
-    const ws = new WebSocket(list.find(function (t) { return t.type === 'page'; }).webSocketDebuggerUrl);
+    B = await open(exe, 'otomo');
+    const ws = new WebSocket(B.url);
     await new Promise(function (res, rej) { ws.onopen = res; ws.onerror = function () { rej(new Error('DevTools に つながらない')); }; });
     let seq = 0; const wait = {};
     ws.onmessage = function (ev) { const m = JSON.parse(ev.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
@@ -79,14 +65,10 @@ async function inChrome(exe, job, ok) {
     const size = function (w, h, d) { return send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: d || 1, mobile: true }); };
     const shot = async function (name) { if (!process.env.MATHRPG_SHOTS) return; const p = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(process.env.MATHRPG_SHOTS, 'otomo-' + name + '.png'), Buffer.from(p.data, 'base64')); };
     await send('Page.enable'); await size(390, 844);
-    await job({ send: send, ev: ev, until: until, go: go, size: size, shot: shot });
+    await B.limit(job({ send: send, ev: ev, until: until, go: go, size: size, shot: shot }));      // 時間切れでも finally へ
     ws.close();
   } catch (e) { ok(false, '検査が 動かない: ' + (e.stack || e.message)); }
-  finally {
-    proc.kill();
-    await sleep(300);
-    try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* Chrome が まだ つかんでいる */ }
-  }
+  finally { try { if (B) await B.close(); } catch (e) { ok(false, e.message); } }
 }
 
 const battlesJob = function (id) {
@@ -191,7 +173,7 @@ async function main() {
       fails += bad; if (lines.length) console.log(lines.join('\n'));
     }
   };
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2))) }, worker));      // 同時に 動かす Chrome は 4つまで
+  await worker();      // ブラウザは 1つずつ
   console.log(fails ? '  ✗ おとも(ブラウザ): ' + fails + ' 件の 失敗' : '  ✓ おとも(ブラウザ): すべて合格(' + checks + ' 件)');
   return fails;
 }
