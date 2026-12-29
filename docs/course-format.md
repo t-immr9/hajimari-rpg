@@ -684,6 +684,9 @@ maps.town = { bgm: 'town', bgmWhen: { flag: 'boss:mojibakeru', bgm: 'field' },  
 - `event.type`:`map`(別のマップへ。`needOf`・`text` は 上の「条件つきの 移動・乗り物」)、`dungeon`(ダンジョンの入口。看板と確認が自動で出る)、`sign`、`talk`(`lines` を順に話す)、`gather`(上の「ボスに 勝つと 変わる…」)、`inn`(宿屋・すがたの変更)、`shop`(道具屋)、`church`(セーブ・記録のことば)。
 - 入口の絵:`i_town` `i_cave` `i_tower` `i_forest` `i_castle`。ほかのタイルは `engine.js` の `TILES`。コース独自のタイルは `tiles: { 名前: {rows, mirror, under} }` で足せる。
 - BGM:`town` `field` `dungeon` `battle` `boss`。コースで曲を変えるなら `music: { field: { tempo, lead, bass } }`(音符は `C4:2` = ド を 8分音符2つぶん、`-:2` は休み)。
+- 曲には `chord`(伴奏)と `drum`(太鼓。`K` と `M`)も 書ける(どちらも なくてもよい。長さの 合計は `lead` と 同じ)。`A3+C4:1` のように「+」で つなぐと 同時に 鳴る。この 2つは、楽器の 組を えらんだ コースだけで 鳴る。
+- 楽器の 組:`oto: { kumi: 'umibe', vol: { town: 0.256, … } }`。`kumi` は `umibe`(親指ピアノ・小さな ギター・手の 太鼓・貝がら)、`matsuri`(横笛・三味線・お祭りの 太鼓・ふち)、`yuugure`(ハーモニカ・木の ギター・やわらかい 太鼓・木)、`hoshizora`(鉄琴・弦・遠い 太鼓・鈴)。`vol` は 曲ごとの 大きさで、6曲とも 書く。`node tests/oto.js hakaru` で 測り、ほかの 大地の 同じ 場面の 曲と そろえる。`oto` を 書かない コースは、もとの 音(`lead` と `bass` だけ)。効果音は どの コースも 同じ。
+- 新しい 組を 足す とき:楽器を `engine.js` の `GAKKI` に、組を `KUMI` に 足し、`tests/oto.js` の `SIGN` に 見分け方を 書く。
 
 ## 6. ダンジョン(`dungeons`)
 

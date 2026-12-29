@@ -194,7 +194,7 @@ const startJob = function (part) {
 /* メニューから・エラー・音 */
 const menuJob = async function (c, ok) {
   const T = tools(c), base = Object.assign(oldSave(), { seen: { news: 1 } }), openMv = async function () { await c.ev('document.getElementById("mnu").click()'); await c.until('document.querySelectorAll("#choices .ch").length === ' + NMENU); await c.ev('document.querySelectorAll("#choices .ch")[7].click()'); return c.until('document.getElementById("mv")', 3000); };
-  const HOOK = 'window.__osc = 0; window.__ac = 0; (function () { const A = window.AudioContext; window.AudioContext = function () { window.__ac++; return new A(); }; const o = A.prototype.createOscillator, b = Object.getPrototypeOf(A.prototype); (b.createOscillator ? b : A.prototype).createOscillator = function () { window.__osc++; return o.apply(this, arguments); }; })();';
+  const HOOK = 'window.__osc = 0; window.__ac = 0; (function () { const A = window.AudioContext; window.AudioContext = function () { window.__ac++; return window.__ctx = new A(); }; const o = A.prototype.createOscillator, b = Object.getPrototypeOf(A.prototype); (b.createOscillator ? b : A.prototype).createOscillator = function () { window.__osc++; return o.apply(this, arguments); }; })();';
   /* とばした タップが メニューの ボタンに とどかない(ボタンの 真上を タップ)・場所は そのまま */
   for (const st of [base, Object.assign(oldSave(), { seen: { news: 1 }, dun: { id: Object.keys(M.courses[CID].dungeons)[0], floor: 0, seed: 5, opened: {}, met: { 0: 2 }, x: 0, y: 0, ret: M.courses[CID].start } })]) {
     const lab = st.dun ? 'ダンジョンの 中' : '町'; await T.put({ [KEY]: J(st) }); await T.open('continue'); await sleep(400); const s0 = await T.saved();
@@ -218,7 +218,8 @@ const menuJob = async function (c, ok) {
   }
   /* 音 */
   for (const on of [false, true]) {
-    await T.put({ [KEY]: J(Object.assign({}, base, { sound: on })) }); await T.open('continue', HOOK); await sleep(400); await openMv(); await c.ev('window.__osc = 0'); await sleep(1200);
+    await T.put({ [KEY]: J(Object.assign({}, base, { sound: on })) }); await T.open('continue', HOOK); await sleep(400); await c.send('Runtime.evaluate', { expression: '1', userGesture: true });      // 人が さわった ことに する(しないと、ブラウザが 音の 時計を 止めた まま)
+    await openMv(); await c.ev('window.__osc = 0'); await sleep(1200); if (on) { await c.until('window.__osc > 0', 5000); ok(await c.ev('window.__ctx.state') === 'running' && await c.ev('!!document.getElementById("mv")'), 'ムービーの 間、音の 時計が 進み、つづきの 音が 鳴る'); }      // 1つ目の 音は 開いた ときに すぐ 予約される。ここで 見るのは その あとの 音
     const r = JSON.parse(await c.ev('JSON.stringify([window.__ac, window.__osc])')); ok(on ? r[1] > 0 : r[0] === 0 && r[1] === 0, '音が ' + (on ? 'オンなら 鳴る' : 'オフなら 鳴らない') + ' ' + J(r)); await T.key('Escape'); await sleep(400);
   }
   await T.put({}); await T.open('new', HOOK); await T.make(); await sleep(1500); ok(await T.mv() && await c.ev('window.__ac + window.__osc') === 0, '新しく 始めた人(音は はじめ オフ)では 鳴らない');

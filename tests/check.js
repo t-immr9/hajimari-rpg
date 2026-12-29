@@ -1243,7 +1243,10 @@ ids.forEach(function (cid) {
   if (C.ending !== undefined) { const e = M.ending.get(C), st = f => ({ flags: f }), all = ['boss', 'place', 'text', 'bgm', 'glow', 'sky', 'eve', 'dusk']; ok(!!e && C.enemies[e.boss].boss && isText(e.text) && ['movie', 'field', 'town'].indexOf(e.bgm) >= 0 && Object.keys(C.ending).every(k => all.indexOf(k) >= 0) && (e.glow || []).every(n => (e.props || []).indexOf(n) >= 0), 'ending: boss・place・text・bgm・glow');
     const w = st({ ['boss:' + e.boss]: 1 }); ok(!M.ending.due(C, st({})) && M.ending.due(C, w) && !M.ending.due(C, st({ ['boss:' + e.boss]: 1, ending: 1 })) && !M.ending.due(Object.assign({}, C, { ending: undefined }), w), 'ending: さいごの ボスに 勝って、まだ 見て いない ときだけ');
     const s0 = M.newState({ name: 'ソラ', gender: 0, job: 'hero' }), s1 = JSON.parse(JSON.stringify(s0)); s1.flags.ending = 1; ok(M.password.encode(C, s0) === M.password.encode(C, s1) && M.restoreState(s1).flags.ending === 1, 'ending: 見た 印は 記録に 残り、記録のことばは 変わらない'); }
-  if (C.music) Object.keys(C.music).forEach(k => { const m = C.music[k], len = t => t.split(/\s+/).reduce((a, x) => a + (/^(-|[A-G][#b]?\d):\d+$/.test(x) ? +x.split(':')[1] : NaN), 0); ok(['town', 'field', 'dungeon', 'battle', 'boss', 'movie'].indexOf(k) >= 0 && m.tempo > 0 && len(m.lead) > 0 && len(m.lead) === len(m.bass), 'music ' + k + ': 音符が 読めて、2つの 音の 長さが 同じ(' + len(m.lead) + '・' + len(m.bass) + ')'); });
+  if (C.music) Object.keys(C.music).forEach(k => { const m = C.music[k], len = t => t.split(/\s+/).reduce((a, x) => a + (/^(-|[A-G][#b]?\d):\d+$/.test(x) ? +x.split(':')[1] : NaN), 0); ok(['town', 'field', 'dungeon', 'battle', 'boss', 'movie'].indexOf(k) >= 0 && m.tempo > 0 && len(m.lead) > 0 && len(m.lead) === len(m.bass), 'music ' + k + ': 音符が 読めて、2つの 音の 長さが 同じ(' + len(m.lead) + '・' + len(m.bass) + ')');
+    /* 伴奏 chord と 太鼓 drum(どちらも なくてもよい)。「+」は 同時に 鳴らす */
+    const len2 = (t, one) => t.split(' ').reduce((a, x) => a + (new RegExp('^(-|' + one + '(\\+' + one + ')*):\\d+$').test(x) ? +x.split(':')[1] : NaN), 0); if (m.chord) ok(len2(m.chord, '[A-G][#b]?\\d') === len(m.lead), 'music ' + k + ': chord の 長さが lead と 同じ'); if (m.drum) ok(len2(m.drum, '[A-Z]') === len(m.lead), 'music ' + k + ': drum の 長さが lead と 同じ'); });
+  if (C.oto !== undefined) ok(!!M.oto.KUMI[C.oto.kumi] && Object.keys(C.music || {}).every(k => C.oto.vol[k] > 0 && C.oto.vol[k] < 1), 'oto: 楽器の 組と、曲ごとの 大きさ');
 
   if (C.floorName !== undefined) ok(isText(C.floorName) && C.floorName.split('{n}').length === 2, 'floorName: 階の 番号が 入る {n} が 1つ');
   if (C.otehon !== undefined) otehonOk(C);
@@ -1973,6 +1976,14 @@ if (process.env.MATHRPG_FURIGANA !== '0') {
   checks++;
   if (fr.status !== 0) { fails++; console.log('  ✗ ふりがな(ブラウザ)の 検査に 失敗(node tests/furigana.js で くりかえせる)'); }
 } else console.log('\n■ ふりがな(ブラウザ): MATHRPG_FURIGANA=0 なので とばした');
+
+/* 曲と 楽器: 正しい 曲が 正しい 楽器で 鳴る・くり返しの つなぎ目・大きさ・効果音・音の 部品が 使えない 機械(ブラウザ。tests/oto.js)。
+   Chrome が ない パソコンでは とばす。MATHRPG_OTO=0 で とばせる */
+if (process.env.MATHRPG_OTO !== '0') {
+  const tr = spawnSync(process.execPath, [path.join(__dirname, 'oto.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 600000 });
+  checks++;
+  if (tr.status !== 0) { fails++; console.log('  ✗ 曲と 楽器の 検査に 失敗(node tests/oto.js で くりかえせる)'); }
+} else console.log('\n■ 曲と 楽器: MATHRPG_OTO=0 なので とばした');
 
 console.log('\n' + (fails ? '✗ ' + fails + ' 件の 失敗(検査 ' + checks + ' 件)' : '✓ すべて合格(検査 ' + checks + ' 件)'));
 process.exit(fails ? 1 : 0);
