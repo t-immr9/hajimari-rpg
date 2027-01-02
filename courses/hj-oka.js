@@ -2959,13 +2959,13 @@ const MUSIC = {
     lead: 'C#6:3 A5:3 F#5:2 G#5:1 A5:1 B5:1 G#5:1 E5:3 -:1 F#5:3 D5:3 A4:2 C#5:1 E5:1 G#5:1 E5:1 C#5:3 -:1 D5:3 F#5:3 A5:2 B5:1 A5:1 G#5:1 B5:1 E5:3 -:1 A5:2 F#5:1 G#5:1 A5:2 C#6:2 F5:2 G#5:2 C#6:3 -:1 D6:3 C#6:1 A5:2 F#5:2 B5:3 A5:1 G#5:2 E5:2 C#6:2 A5:1 C#6:1 E5:2 A5:2 A5:1 F#5:1 C#5:2 F#5:3 -:1 F#5:1 A5:1 D6:2 C#6:1 A5:1 F#5:2 E5:1 G#5:1 B5:2 A5:1 G#5:1 E5:2 F#5:2 D5:2 B4:2 D5:2 F5:2 C#5:2 F5:2 G#5:2',
     chord: 'A3+C#4+F#4:2 -:1 A3+C#4+F#4:2 -:1 A3+C#4:1 -:1 B3+E4:2 -:1 B3+E4:2 -:1 G#3+B3:1 B3+E4:1 A3+D4:2 -:1 A3+D4:2 -:1 F#3+A3:1 -:1 G#3+C#4:2 -:1 C#4+E4:2 -:1 G#3+C#4:1 C#4+E4:1 A3+D4:2 -:1 D4+F#4:2 -:1 D4+F#4:1 -:1 B3+E4:2 -:1 B3+E4:2 -:1 G#3+B3:1 B3+E4:1 A3+C#4:2 -:1 C#4+F#4:2 -:1 C#4+F#4:1 -:1 G#3+C#4:2 -:1 C#4+F4:2 -:1 G#3+C#4:1 C#4+F4:1 A3+D4+F#4:3 -:1 D4+F#4:3 -:1 B3+E4:3 -:1 B3+E4:3 -:1 A3+C#4+E4:3 -:1 A3+C#4:3 -:1 A3+C#4:3 -:1 C#4+F#4:3 -:1 A3+D4+F#4:3 -:1 A3+F#4:3 -:1 B3+E4:3 -:1 B3+E4:3 -:1 B3+D4:3 -:1 B3+F#4:3 -:1 G#3+C#4:2 -:1 C#4+F4:2 -:1 C#4+F4:1 C#4+F4:1',
     bass: 'F#2:3 F#2:3 C#3:2 E3:3 E3:3 B2:2 D3:3 D3:3 A2:2 C#3:3 C#3:3 G#2:2 D3:3 D3:3 A2:2 E3:3 E3:3 B2:2 F#2:3 F#2:3 C#3:2 C#3:3 C#3:3 G#2:2 D3:2 A2:2 D3:2 A2:2 E3:2 B2:2 E3:2 B2:2 A2:2 E3:2 A2:2 E3:2 F#2:2 C#3:2 F#2:2 C#3:2 D3:2 D3:2 A2:2 D3:2 E3:2 B2:2 E3:2 G#2:2 B2:2 F#2:2 B2:2 D3:2 C#3:3 C#3:3 G#2:2',
-    drum: 'K:3 K:3 K:2 K:3 K:3 M:2 K:3 K:3 K:2 K:3 K:3 M:2 K:3 K:3 K:2 K:3 K:3 M:2 K:3 K:3 K:2 K:2 K:2 K:1 K:1 K:1 K:1 K+M:2 K:2 K:2 M:2 K:2 K:2 K:1 K:1 M:2 K:2 K:2 K:2 M:2 K:2 K:2 K:1 K:1 M:2 K+M:2 K:2 K:2 M:2 K:2 K:2 K:1 K:1 M:2 K:2 K:2 K:2 M:2 K:3 K:3 K:1 K:1' },
+    drum: 'K:3 K:3 K:2 K:3 K:3 M:2 K:3 K:3 K:2 K:3 K:3 M:2 K:3 K:3 K:2 K:3 K:3 M:2 K:3 K:3 K:2 K:2 K:2 K:1 K:1 K:1 K:1 K+M+S:2 K:2 K:2 M:2 K:2 K:2 K:1 K:1 M:2 K:2 K:2 K:2 M:2 K:2 K:2 K:1 K:1 M:2 K+M:2 K:2 K:2 M:2 K:2 K:2 K:1 K:1 M:2 K:2 K:2 K:2 M:2 K:3 K:3 K:1 K:1' },
   /* ボス「星をはかる者」 大きな望遠鏡がゆっくり向きを変えるような、重みのある曲 */
   boss: { tempo: 120,
     lead: 'B5:2 E5:4 G5:2 F#5:2 B4:4 D#5:2 G5:2 C5:4 E5:2 D5:2 F#5:2 A5:3 -:1 B5:2 G5:4 D5:2 C6:2 A5:2 E5:3 -:1 B4:2 D#5:2 F#5:2 B5:2 E5:6 -:2 C6:3 B5:1 A5:2 E5:2 B5:3 A5:1 G5:3 -:1 A5:3 G5:1 F#5:2 D5:2 G5:2 B5:2 E5:3 -:1 C5:1 E5:1 G5:2 C6:2 B5:2 A5:1 G5:1 E5:2 C5:2 E5:2 D#5:2 F#5:2 B5:2 A5:2 F#5:2 D#5:2 B4:3 -:1',
     chord: 'G3+B3+E4:6 -:2 F#3+B3+D#4:6 -:2 G3+C4+E4:6 -:2 A3+D4+F#4:6 -:2 G3+B3+D4:6 -:2 A3+C4+E4:6 -:2 F#3+B3+D#4:6 -:2 G3+B3+E4:4 B3+E4+G4:4 A3+C4+E4:3 -:1 C4+E4:3 -:1 G3+B3+D4:3 -:1 B3+D4:3 -:1 A3+D4+F#4:3 -:1 A3+D4:3 -:1 B3+E4:3 -:1 G3+B3+E4:3 -:1 G3+C4+E4:3 -:1 C4+E4:2 G3+E4:2 A3+C4+E4:3 -:1 A3+C4:3 -:1 B3+D#4+F#4:3 -:1 B3+D#4+F#4:3 -:1 F#3+B3+D#4:4 -:1 B3+D#4:3',
     bass: 'E2:6 B2:2 B2:6 F#2:2 C3:6 G2:2 D3:6 A2:2 G2:6 D3:2 A2:6 E2:2 B2:6 F#2:2 E2:4 G2:4 A2:3 A2:1 E3:2 A2:2 G2:3 G2:1 D3:2 G2:2 D3:3 D3:1 A2:2 D3:2 E3:3 E3:1 B2:2 E3:2 C3:3 C3:1 G2:4 A2:3 A2:1 E3:2 A2:2 B2:3 B2:1 F#2:2 B2:2 B2:3 B2:1 F#2:2 B2:2',
-    drum: 'K:3 K:1 K:4 K:3 K:1 K:2 M:2 K:3 K:1 K:4 K:3 K:1 K:2 M:2 K:3 K:1 K:4 K:3 K:1 K:2 M:2 K:3 K:1 K:4 K:2 K:2 K:1 K:1 K:1 K:1 K+M:2 K:1 K:1 K:2 M:2 K:2 K:1 K:1 K:2 K:2 K:2 K:1 K:1 K:2 M:2 K:2 K:1 K:1 K:2 K:2 K+M:2 K:1 K:1 K:2 M:2 K:2 K:1 K:1 K:2 K:2 K:2 K:1 K:1 K:2 M:2 K:3 K:1 K:2 K:1 K:1' }
+    drum: 'K:3 K:1 K:4 K:3 K:1 K:2 M:2 K:3 K:1 K:4 K:3 K:1 K:2 M:2 K:3 K:1 K:4 K:3 K:1 K:2 M:2 K:3 K:1 K:4 K:2 K:2 K:1 K:1 K:1 K:1 K+M+S:2 K:1 K:1 K:2 M:2 K:2 K:1 K:1 K:2 K:2 K:2 K:1 K:1 K:2 M:2 K:2 K:1 K:1 K:2 K:2 K+M+S:2 K:1 K:1 K:2 M:2 K:2 K:1 K:1 K:2 K:2 K:2 K:1 K:1 K:2 M:2 K:3 K:1 K:2 K:1 K:1' }
 };
 
 /* はじまりの ムービー(文は intro の 1つ目〜3つ目、題の 下に catch)。house = 道の わきの 家の 絵 */
@@ -2989,7 +2989,7 @@ M.registerCourse({
     '{n}は ながれぼしの町を 出た。まちがえても、もう一度 いどめば いい。',
     'まずは かどっこの草原へ。(歩く:行きたい場所を タップ)'],
   opening: opening, ending: ending, music: MUSIC, otehon: otehon,
-  oto: { kumi: 'hoshizora', vol: { town: 0.246, field: 0.21, dungeon: 0.225, battle: 0.174, boss: 0.204, movie: 0.23 } },      // 楽器の 組(鉄琴・弦・遠い 太鼓・鈴)と、曲ごとの 大きさ(node tests/oto.js hakaru で 測って 決めた)
+  oto: { kumi: 'hoshizora', vol: { town: 0.246, field: 0.21, dungeon: 0.225, battle: 0.169, boss: 0.197, movie: 0.23 } },      // 楽器の 組(鉄琴・弦・遠い 太鼓・鈴・シンバル)と、曲ごとの 大きさ(node tests/oto.js hakaru で 測って 決めた)
   floorName: '{n}階',                 // 画面の 上の「B1F」を「1階」に
   levelCap: { base: 30, extended: 30, extendFlag: 'boss:zukeiboshi' },      // ほかの 大地と 同じ(上限は のびない)
   zones: { kadokko: { enemies: ['namakemono', 'gachou', 'kounotori'], bg: tsukimino }, hirosa: { enemies: ['mendori', 'maamotto', 'sekirei'], bg: dandanbata } },

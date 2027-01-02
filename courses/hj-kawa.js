@@ -2659,7 +2659,7 @@ M.registerCourse({
     '{n}は ゆうやけの町を 出た。まちがえても、もう一度 いどめば いい。',
     'まずは くらべの草原へ。(歩く:行きたい場所を タップ)'],
   opening: opening, ending: ending, music: MUSIC, otehon: otehon,
-  oto: { kumi: 'yuugure', vol: { town: 0.246, field: 0.21, dungeon: 0.221, battle: 0.198, boss: 0.21, movie: 0.235 } },      // 楽器の 組(ハーモニカ・木の ギター・やわらかい 太鼓・木)と、曲ごとの 大きさ(node tests/oto.js hakaru で 測って 決めた)
+  oto: { kumi: 'yuugure', vol: { town: 0.246, field: 0.21, dungeon: 0.221, battle: 0.191, boss: 0.206, movie: 0.235 } },      // 楽器の 組(ハーモニカ・木の ギター・やわらかい 太鼓・木)と、曲ごとの 大きさ(node tests/oto.js hakaru で 測って 決めた)
   floorName: '{n}階',                 // 画面の 上の「B1F」を「1階」に
   levelCap: { base: 30, extended: 30, extendFlag: 'boss:henkaan' },      // 数の浜・式の里と 同じ(上限は のびない)
   zones: { kurabe: { enemies: ['hibari', 'beaver', 'namazu'], bg: susukino }, hayase: { enemies: ['hayabusa', 'buta', 'itachi'], bg: hayase } },

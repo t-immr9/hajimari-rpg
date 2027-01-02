@@ -2676,11 +2676,36 @@ const SFX = {
 };
 /* ---------- 楽器 ----------
    楽器(GAKKI)は、1つの 音を (ctx, out, 高さHz か 0, はじまる 時, 長さ秒, つなぎ) で 予約し、使った 部品 { src: 鳴る もと, all: 全部 } を 返す。鳴り終わったら 片づけるのは 呼んだ 側。
-   つなぎは { from: 前の 音の 高さ か 0, tie: 次の 音へ つなぐか }。笛と ハーモニカだけが 使う。moto の ある 楽器(はじく 音)は、音の もとを 高さごとに 1回だけ 計算して 使い回す。
+   つなぎは { from: 前の 音の 高さ か 0, tie: 次の 音へ つなぐか }。笛と ハーモニカだけが 使う。moto の ある 楽器(はじく 音・太鼓)は、音の もとを 1回だけ 計算して 使い回す(はじく 音は 高さごとに 1つ、太鼓は 1つ)。太鼓は 1打を 部品 1つで 鳴らす。
    コースは、組(KUMI)を 1つ 選ぶ(コースの oto)。組は lead・chord・bass・drum(字 → 楽器)と、パートごとの 大きさ level・ひびきへ 送る 量 send・和音を 低い 音から ずらす 秒数 zure。
    もう 聞こえない 音(はじめの 0.03% より 小さい)は 早めに 止める(スマホを 軽くする ため)。 */
 /* 1回だけ 作って 使い回す もの(音の 時計 ctx ごと) */
 function motoOf(ctx, key, make) { const B = ctx.__moto || (ctx.__moto = {}); return B[key] || (B[key] = make()); }
+/* ---------- 音の もと ----------
+   楽器の moto(高さHz か 0, 長さ秒) → { name, sec: もとの 長さ, men: 1秒の 点の 数の めやす, nakute: 作れない とき、その 音を 鳴らさない だけに するか, calc(点の ならび d, 1秒の 点の 数, N) }。
+   点の 数は、音の 時計の 速さの 1/N(men に いちばん 近く なる N)。calc は とちゅうで yield する(少しずつ 作って、画面を 止めない)。6曲ぶんで 5MB を こえない ように、はじく 音と シンバルは 点を 半分に し、いちばん 長く 鳴らす 所までの 長さで 作る(kumiMoto が 決める) */
+function* motoCalc(ctx, m) {
+  const B = ctx.__moto || (ctx.__moto = {}); if (B[m.name]) return; const N = Math.max(1, Math.round(ctx.sampleRate / m.men)), rate = ctx.sampleRate / N, d = new Float32Array(Math.ceil(m.sec * rate)); yield* m.calc(d, rate, N);
+  if (B[m.name]) return; const b = ctx.createBuffer(1, d.length, rate); b.getChannelData(0).set(d); B[m.name] = b;
+}
+/* 音の もとを 出す。まだ なければ、ここで 作る。ctx.__plan: kumiMoto が 決めた 長さ。ctx.__nai: 作れなかった 太鼓 */
+function motoNow(ctx, m) {
+  const B = ctx.__moto || (ctx.__moto = {}), X = ctx.__nai || (ctx.__nai = {}); if (B[m.name]) return B[m.name]; if (X[m.name]) return null;
+  try { const g = motoCalc(ctx, ctx.__plan && ctx.__plan[m.name] || m); while (!g.next().done); return B[m.name]; } catch (e) { if (!m.nakute) throw e; console.error(e); X[m.name] = 1; return null; }
+}
+/* いま 持って いる 音の もとの 大きさ(バイト。ひびきと「サー」も)*/
+function motoBytes(ctx) { const B = ctx.__moto || {}; return Object.keys(B).reduce(function (n, k) { return n + (B[k].numberOfChannels ? B[k].length * B[k].numberOfChannels * 4 : 0); }, 0); }
+/* 音の ふるい(Web Audio の BiquadFilter と 同じ 計算)。set(高さ) で 高さを 変えられる */
+function furui(type, f, Q, SR) {
+  let b0, b1, b2, a1, a2, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  const go = function (x) { const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+  go.set = function (f) {
+    const w = 2 * Math.PI * f / SR, c = Math.cos(w), al = Math.sin(w) / (type === 'bandpass' ? 2 * Q : 2 * Math.pow(10, Q / 20)), a0 = 1 + al;
+    if (type === 'bandpass') { b0 = al / a0; b1 = 0; b2 = -b0; } else if (type === 'lowpass') { b0 = (1 - c) / 2 / a0; b1 = 2 * b0; b2 = b0; } else { b0 = (1 + c) / 2 / a0; b1 = -2 * b0; b2 = b0; }
+    a1 = -2 * c / a0; a2 = (1 - al) / a0;
+  };
+  go.set(f); return go;
+}
 /* 計算で 作る「サー」という 音の もと */
 function ransuu(s) { return function () { s = (s * 1103515245 + 12345) % 2147483648; return s / 1073741824 - 1; }; }
 function saa(ctx) { return motoOf(ctx, 'saa', function () { const n = Math.floor(ctx.sampleRate), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0), r = ransuu(54321); for (let i = 0; i < n; i++) d[i] = r(); return b; }); }
@@ -2706,41 +2731,76 @@ function kosuri(ctx, out, v, f, q, t, end, gain, low, from) {
 /* はじく 音。P: long ひびきの 長さ・sec もとの 長さ・top いちばん 高い 倍音・pos はじく 所・soft 高い 倍音の おさえ・dec 高い 倍音の 消える 速さ・yubi 指や ばちの 音 [なめらかさ, 長さ, 大きさ, 消える 速さ]・
    dou 胴の 音 [大きさ, 高さ, 消える 速さ]・at 立ち上がり・min/kiru/osae おさえる 時と 速さ */
 function hajiku(P) {
-  const make = function (ctx, f) {
-    return motoOf(ctx, P.name + f.toFixed(2), function () {
-      const SR = ctx.sampleRate, n = Math.floor(SR * P.sec), buf = ctx.createBuffer(1, n, SR), d = buf.getChannelData(0);
-      for (let k = 1; k <= 24 && f * k < P.top; k++) {      // 弦を はじいた 形。高い 音ほど 小さく、早く 消える
-        const tau = P.long / (1 + P.dec * k), w = 2 * Math.PI * f * k / SR, e = Math.exp(-1 / (SR * tau)), c = e * Math.cos(w), s = e * Math.sin(w), m = Math.min(n, Math.floor(tau * 9 * SR) + 1);
-        let x = Math.abs(Math.sin(k * Math.PI * P.pos)) / k * Math.exp(-f * k / P.soft), y = 0;      // 1つずつ まわして 進める(毎回 sin を 計算するより ずっと 速い)
-        for (let i = 0; i < m; i++) { d[i] += y; const z = x * c - y * s; y = x * s + y * c; x = z; }
-      }
-      let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(d[i]));
-      const r = ransuu(777), Y = P.yubi, D = P.dou, tail = SR * 0.05; let y = 0;
-      for (let i = 0; i < n; i++) {
-        const s = i / SR; let v = d[i] / pk;
-        if (s < Y[1]) { y += Y[0] * (r() - y); v += y * Y[2] * Math.exp(-s / Y[3]) + D[0] * Math.sin(2 * Math.PI * D[1] * s) * Math.exp(-s / D[2]); }
-        d[i] = v * Math.min(1, s / P.at) * Math.min(1, (n - i) / tail) * 0.8;
-      }
-      return buf;
-    });
-  };
   const play = function (ctx, out, f, t, len) {
-    const s = ctx.createBufferSource(), g = ctx.createGain(), off = t + Math.max(P.min, len * P.kiru); s.buffer = make(ctx, f);
+    const s = ctx.createBufferSource(), g = ctx.createGain(), off = t + Math.max(P.min, len * P.kiru); s.buffer = motoNow(ctx, play.moto(f));
     g.gain.setValueAtTime(1, t); g.gain.setTargetAtTime(0, off, P.osae); s.connect(g); g.connect(out); s.start(t); s.stop(off + P.osae * 8); return { src: [s], all: [s, g] };      // 次の 音の 前に、そっと 弦を おさえる
   };
-  play.moto = make; return play;
-}
-/* 太鼓。l: [[波の 形, はじめの 高さ, 終わりの 高さ, 大きさ, 消える 速さ], …]、sage: 高さが 下がる 長さ */
-function taiko(l, at, sage) {
-  return function (ctx, out, f, t) {
-    return kasane(ctx, out, l.map(function (p) { return [p[0], p[1], p[3], p[4], 0, p[2]]; }), t, at, function (T, d) { return T + 0.02 + d * 8; },
-      function (o, g, p) { o.frequency.setValueAtTime(p[1], t); o.frequency.exponentialRampToValueAtTime(p[5], t + sage); g.gain.setTargetAtTime(0, t + 0.02, p[3]); });
+  play.moto = function (f, len) {
+    return { name: P.name + f.toFixed(2), men: 24000, sec: len ? Math.min(P.sec, Math.max(P.min, len * P.kiru) + P.osae * 6) : P.sec, calc: function* (d, rate, N) {
+      const n = d.length;
+      for (let k = 1; k <= 24 && f * k < P.top; k++) {      // 弦を はじいた 形。高い 音ほど 小さく、早く 消える。G: 点を へらした ために 高い 音が 小さく 鳴る 分を、先に 大きくして おく
+        const tau = P.long / (1 + P.dec * k), w = 2 * Math.PI * f * k / rate, G = Math.pow(N * Math.sin(w / 2 / N) / Math.sin(w / 2), 2), e = Math.exp(-1 / (rate * tau)), c = e * Math.cos(w), s = e * Math.sin(w), m = Math.min(n, Math.floor(tau * 9 * rate) + 1);
+        let x = Math.abs(Math.sin(k * Math.PI * P.pos)) / k * Math.exp(-f * k / P.soft) * G, y = 0;      // 1つずつ まわして 進める(毎回 sin を 計算するより ずっと 速い)
+        for (let i = 0; i < m; i++) { d[i] += y; const z = x * c - y * s; y = x * s + y * c; x = z; } yield;
+      }
+      let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(d[i]));
+      const r = ransuu(777), Y = P.yubi, D = P.dou, tail = rate * 0.05; let y = 0;
+      for (let i = 0; i < n; i++) {
+        const s = i / rate; let v = d[i] / pk;
+        if (s < Y[1]) { y += Y[0] * (r() - y); v += y * Y[2] * Math.exp(-s / Y[3]) + D[0] * Math.sin(2 * Math.PI * D[1] * s) * Math.exp(-s / D[2]); for (let j = 1; j < N; j++) y += Y[0] * (r() - y); }
+        d[i] = v * Math.min(1, s / P.at) * Math.min(1, (n - i) / tail) * 0.8;
+      }
+    } };
   };
+  return play;
 }
-/* 木を 打つ 音。l: [[高さ, 大きさ, 消える 速さ], …]。打った ときだけ ue 倍 高い */
-function ki(ctx, out, l, t, at, ue) {
-  return kasane(ctx, out, l.map(function (p) { return ['sine', p[0], p[1], p[2]]; }), t, at, function (T, d) { return T + 0.01 + d * 9; },
-    function (o, g, p) { o.frequency.setValueAtTime(p[1] * ue, t); o.frequency.exponentialRampToValueAtTime(p[1], t + 0.012); g.gain.setTargetAtTime(0, t + at + 0.001, p[3]); });
+/* 音の もとを 1つ 鳴らす(太鼓)。作れない 機械では null(鳴らさない)*/
+function hitotsu(moto) {
+  const play = function (ctx, out, f, t) { const b = motoNow(ctx, moto()); if (!b) return null; const s = ctx.createBufferSource(); s.buffer = b; s.connect(out); s.start(t); return { src: [s], all: [s] }; };
+  play.moto = moto; return play;
+}
+/* 「サー」を ふるいに かけた 短い 音を d に 足す。z: { f: まん中の 高さ, q: せまさ, low: 高い 所を 切る [高さ, かど](なくても よい), v: 大きさ, up: 立ち上がり, hold: 消えはじめる 時, ring: 消える 速さ, end: 終わり, zure: はじまりの ずれ, from: 「サー」の 何秒目から }(秒)*/
+function saaTasu(d, SR, z) {
+  const r = ransuu(2027), bp = furui('bandpass', z.f, z.q, SR), lp = z.low ? furui('lowpass', z.low[0], z.low[1], SR) : function (x) { return x; }, T = z.zure || 0, a = Math.ceil(T * SR), n = Math.min(d.length, Math.floor((T + z.end) * SR)); for (let i = 0; i < Math.floor((z.from || 0) * SR); i++) r();
+  for (let i = a; i < n; i++) { const s = i / SR - T; d[i] += lp(bp(r())) * z.v * (s < z.up ? s / z.up : s < z.hold ? 1 : Math.exp(-(s - z.hold) / z.ring)); }
+}
+/* だんだん 下がる 高さ(hi → lo、drop 秒)の、s 秒の 所の 波の 位置 */
+function sagaru(hi, lo, drop) { const r = Math.log(lo / hi); return function (s) { return 2 * Math.PI * (hi === lo ? lo * s : s < drop ? hi * drop / r * (Math.exp(r * s / drop) - 1) : hi * drop / r * (lo / hi - 1) + lo * (s - drop)); }; }
+/* 太鼓。低い 音と、その 2〜6倍の 音を いっしょに 下げながら 重ね、ばちや 手の 当たる 短い 音を 足す。hi・lo・drop: 高さの はじめ・終わり・下がる 長さ、up: 立ち上がり、
+   mix・ring: 1〜6倍の 音の 大きさ(- は 波を 逆さに する。音割れを ふせぐ)と 消える 速さ、skin: 当たる 音の [高さ, 大きさ, 消える 速さ] */
+function taiko(name, D) {
+  return hitotsu(function () {
+    return { name: name, men: 48000, sec: 0.05 + D.ring[0] * 7, nakute: true, calc: function* (d, SR) {
+      const ph = sagaru(D.hi, D.lo, D.drop), up = D.up, hold = up + 0.008, a = D.mix.slice(), e = D.ring.map(function (r) { return Math.exp(-1 / (r * SR)); });
+      for (let i = 0; i < d.length; i++) {
+        const s = i / SR, p = ph(s), c = 2 * Math.cos(p); let y = Math.sin(p), z = 0, v = 0;
+        for (let k = 0; k < a.length; k++) { if (s > hold) a[k] *= e[k]; v += a[k] * y; const w = c * y - z; z = y; y = w; }
+        d[i] = s < up ? v * s / up : v; if (i % 2048 === 2047) yield;
+      }
+      saaTasu(d, SR, { f: D.skin[0], q: 0.8, low: [D.skin[0] * 1.8, 1], v: D.skin[1], up: up / 2, hold: up / 2 + 0.004, ring: D.skin[2], end: 0.19 });
+    } };
+  });
+}
+/* ふち・木・鈴・貝がら。D: { nami: [[高さ, 大きさ, 消える 速さ, はじまりの ずれ], …], at: 立ち上がり, ue: 打った ときだけ 何倍 高いか, saa: [saaTasu の z, …], sec: 長さ } */
+function komono(name, D) {
+  return hitotsu(function () {
+    return { name: name, men: 48000, sec: D.sec, nakute: true, calc: function* (d, SR) {
+      for (const p of D.nami || []) { const ph = sagaru(p[0] * (D.ue || 1), p[0], 0.012), T = p[3] || 0; for (let i = Math.ceil(T * SR); i < d.length; i++) { const s = i / SR - T; d[i] += Math.sin(ph(s)) * p[1] * (s < D.at ? s / D.at : Math.exp(-(s - D.at) / p[2])); } yield; }
+      for (const z of D.saa || []) { saaTasu(d, SR, z); yield; }
+    } };
+  });
+}
+/* シンバルの ような 音。「サー」の 高い 所を 切り、鳴った あとも だんだん 暗く する。up: 立ち上がり、ring: 消える 速さ、from・to・dark: 切る 高さの はじめ・終わり・変わる 速さ、vol: 大きさ */
+function cymbal(name, D) {
+  return hitotsu(function () {
+    return { name: name, men: 24000, sec: D.up + Math.min(2.5, D.ring * 7), nakute: true, calc: function* (d, rate, N) {
+      const SR = rate * N, r = ransuu(2027), hp = furui('highpass', 480, 0.6, SR), l1 = furui('lowpass', D.from, 0.6, SR), l2 = furui('lowpass', D.from, 0.6, SR); for (let i = 0; i < Math.floor(0.3 * SR); i++) r();
+      for (let i = 0; i < d.length * N; i++) {      // もとの 細かさで 計算して、N こに 1つ 使う(高い 音は もう 切って あるので 同じに 聞こえる)
+        const s = i / SR; if (i % 16 === 0) { const q = (i + 8) / SR, f = q < D.up ? D.from : D.to + (D.from - D.to) * Math.exp(-(q - D.up) / D.dark); l1.set(f); l2.set(f); }
+        const v = l2(l1(hp(r()))); if (i % N === 0) d[i / N] = v * D.vol * (s < D.up ? s / D.up : Math.exp(-(s - D.up) / D.ring)); if (i % 2048 === 2047) yield;
+      }
+    } };
+  });
 }
 /* 弓で ひく 弦。少しずつ 高さの ちがう 3つの 音を 重ねる */
 function yumi(low) {
@@ -2767,13 +2827,10 @@ const GAKKI = {
   },
   /* 小さな ギター */
   koguitar: hajiku(Object.assign({ name: 'koguitar', long: 0.34, sec: 1.5 }, KOGUITAR)), koguitarLow: hajiku(Object.assign({ name: 'koguitarLow', long: 0.55, sec: 2.0 }, KOGUITAR)),
-  /* 手で たたく 太鼓 */
-  teDaiko: taiko([['sine', 165, 88, 0.88, 0.09], ['triangle', 260, 150, 0.34, 0.035]], 0.005, 0.07),
+  /* 手で たたく 太鼓。指の はらで 打つ、明るく 丸い「トン」 */
+  taikoKazu: taiko('taikoKazu', { hi: 190, lo: 105, drop: 0.06, up: 0.005, mix: [0.66, 0.46, -0.42, 0.28, -0.16], ring: [0.085, 0.06, 0.045, 0.035, 0.025], skin: [520, 0.8, 0.012] }),
   /* 貝がらを ふる「シャッ」。高い 所を けずった、かわいた 短い 音 */
-  kaigara: function (ctx, out, f, t) {
-    const v = { src: [], all: [] };
-    [[1500, 0.62, 0, 0.026], [1050, 0.40, 0.012, 0.018]].forEach(function (p, i) { const T = t + p[2]; kosuri(ctx, out, v, p[0], 1.1, T, T + 0.012 + p[3] * 8, function (g) { g.setValueAtTime(0, T); g.linearRampToValueAtTime(p[1], T + 0.010); g.setTargetAtTime(0, T + 0.012, p[3]); }, 2600, 0.1 + i * 0.3); }); return v;
-  },
+  kaigara: komono('kaigara', { sec: 0.25, saa: [[1400, 0.90, 0, 0.026], [1000, 0.60, 0.012, 0.018]].map(function (p, i) { return { f: p[0], q: 1.1, low: [2400, 0.5], v: p[1], up: 0.010, hold: 0.012, ring: p[3], end: 0.3, zure: p[2], from: 0.1 + i * 0.3 }; }) }),
   /* 横笛: 続く 音は、前の 音の 高さから すばやく 移って つなぐ。長い 音だけ、あとから 少し ゆれる */
   yokobue: function (ctx, out, f, t, len, tsunagi) {
     const from = tsunagi.from, tie = tsunagi.tie, up = from ? Math.min(0.03, len * 0.2) : Math.min(0.05, len * 0.3), off = t + len + (tie ? 0.018 : -Math.min(0.05, len * 0.2)), end = off + (tie ? 0.015 : 0.055) * 8;
@@ -2786,9 +2843,10 @@ const GAKKI = {
   },
   /* 三味線 */
   shamisen: hajiku(Object.assign({ name: 'shamisen', long: 0.30, sec: 1.1 }, SHAMISEN)), shamisenLow: hajiku(Object.assign({ name: 'shamisenLow', long: 0.42, sec: 1.5 }, SHAMISEN, { osae: 0.05 })),
-  /* お祭りの 低い 太鼓と、太鼓の ふちを 木の ばちで 打つ「カッ」 */
-  matsuriDaiko: taiko([['sine', 135, 62, 0.92, 0.12], ['triangle', 215, 112, 0.42, 0.05]], 0.004, 0.09),
-  fuchi: function (ctx, out, f, t) { return kosuri(ctx, out, ki(ctx, out, [[410, 0.34, 0.016], [655, 0.30, 0.013], [980, 0.14, 0.009]], t, 0.002, 1.06), 800, 1.4, t, t + 0.08, function (g) { g.setValueAtTime(0, t); g.linearRampToValueAtTime(0.5, t + 0.002); g.setTargetAtTime(0, t + 0.003, 0.007); }); },
+  /* お祭りの 太鼓。張りの ある「ドン」。太鼓の ふちを 木の ばちで 打つ「カッ」。小さな 手持ち シンバルを 低くした「シャン」 */
+  taikoShiki: taiko('taikoShiki', { hi: 145, lo: 66, drop: 0.08, up: 0.003, mix: [0.7, -0.42, 0.48, 0.44, 0.36, -0.26], ring: [0.12, 0.08, 0.065, 0.05, 0.04, 0.032], skin: [650, 1.1, 0.012] }),
+  fuchi: komono('fuchi', { sec: 0.15, nami: [[410, 0.46, 0.018], [655, 0.44, 0.015], [980, 0.20, 0.010]], at: 0.002, ue: 1.06, saa: [{ f: 800, q: 1.4, v: 0.7, up: 0.002, hold: 0.003, ring: 0.008, end: 0.15 }] }),
+  cymbalShiki: cymbal('cymbalShiki', { up: 0.006, ring: 0.11, from: 2400, to: 1100, dark: 0.09, vol: 0.44 }),
   /* ハーモニカ: ほんの 少し 高さの ちがう 2つの 音で「ふるえ」を 出す。長い 音は、息で ふくらんで 静まる */
   harmonica: function (ctx, out, f, t, len, tsunagi) {
     const from = tsunagi.from, tie = tsunagi.tie, up = Math.min(from ? 0.028 : 0.055, len * 0.3), off = t + len - (tie ? 0.004 : Math.min(0.05, len * 0.2)), end = off + (tie ? 0.014 : 0.045) * 8, top = from ? 0.92 : 0.9;
@@ -2800,9 +2858,9 @@ const GAKKI = {
   },
   /* 木の ギター */
   kiguitar: hajiku(Object.assign({ name: 'kiguitar', long: 0.5, sec: 1.5 }, KIGUITAR)), kiguitarLow: hajiku(Object.assign({ name: 'kiguitarLow', long: 0.75, sec: 2.0 }, KIGUITAR)),
-  /* 布を まいた ばちで 打つ やわらかい 太鼓と、木を たたく「コッ」 */
-  yawaDaiko: taiko([['sine', 112, 60, 0.95, 0.13], ['sine', 190, 112, 0.4, 0.05]], 0.01, 0.09),
-  mokugi: function (ctx, out, f, t) { return ki(ctx, out, [[520, 0.46, 0.022], [835, 0.20, 0.014], [1240, 0.05, 0.008]], t, 0.003, 1.04); },
+  /* やわらかい 太鼓。布を まいた ばちで 打つ、角の ない「ボン」。木を たたく「コッ」 */
+  taikoKawa: taiko('taikoKawa', { hi: 125, lo: 64, drop: 0.09, up: 0.01, mix: [0.72, -0.48, 0.52, 0.46, 0.32, -0.18], ring: [0.13, 0.085, 0.065, 0.05, 0.04, 0.03], skin: [380, 0.5, 0.014] }),
+  mokugi: komono('mokugi', { sec: 0.2, nami: [[520, 0.58, 0.024], [835, 0.28, 0.015], [1240, 0.06, 0.008]], at: 0.003, ue: 1.04 }),
   /* 鉄琴: きらきらした 音。高い 所は 小さく、早く 消す */
   tekkin: function (ctx, out, f, t, len) {
     const hold = 0.26 + 0.42 * Math.min(len, 1);
@@ -2811,19 +2869,20 @@ const GAKKI = {
   },
   /* 弦: 弓で ひくように、やわらかく 広がる 音 */
   gen: yumi(false), genLow: yumi(true),
-  /* 遠くで 鳴る 低い 太鼓と、小さな 鈴「チリ」 */
-  tooDaiko: taiko([['sine', 98, 50, 1, 0.17], ['sine', 165, 92, 0.42, 0.07]], 0.012, 0.12),
-  suzu: function (ctx, out, f, t) { return kasane(ctx, out, [['sine', 1175, 0.20, 0.05, 0], ['sine', 1480, 0.14, 0.045, 0.018], ['sine', 1760, 0.08, 0.04, 0.036]], t, 0.006, function (T, d) { return T + 0.006 + d * 8; }); }
+  /* 遠くで 鳴る 低い 太鼓。ゆっくり ひびく「ドーン」。小さな 鈴「チリ」。遠くで そっと 広がる 暗い「ファーン」 */
+  taikoOka: taiko('taikoOka', { hi: 110, lo: 52, drop: 0.12, up: 0.011, mix: [0.76, -0.5, 0.56, 0.56, 0.42, -0.28], ring: [0.17, 0.11, 0.085, 0.065, 0.05, 0.04], skin: [420, 0.6, 0.016] }),
+  suzu: komono('suzu', { sec: 0.41, nami: [[1175, 0.20, 0.05, 0], [1480, 0.14, 0.045, 0.018], [1760, 0.08, 0.04, 0.036]], at: 0.006 }),
+  cymbalOka: cymbal('cymbalOka', { up: 0.06, ring: 0.3, from: 1900, to: 750, dark: 0.22, vol: 0.68 })
 };
 const KUMI = {
   /* 親指ピアノ・小さな ギター・手の 太鼓・貝がら */
-  umibe: { lead: 'oyayubi', chord: 'koguitar', bass: 'koguitarLow', drum: { K: 'teDaiko', M: 'kaigara' }, zure: 0.013, level: { lead: 0.54, chord: 0.32, bass: 0.35, drum: 0.40 }, send: { lead: 0.24, chord: 0.14, bass: 0.08, drum: 0.08 } },
-  /* 横笛・三味線・お祭りの 太鼓・ふち */
-  matsuri: { lead: 'yokobue', chord: 'shamisen', bass: 'shamisenLow', drum: { K: 'matsuriDaiko', M: 'fuchi' }, zure: 0.011, level: { lead: 0.40, chord: 0.32, bass: 0.42, drum: 0.40 }, send: { lead: 0.26, chord: 0.18, bass: 0.10, drum: 0.10 } },
+  umibe: { lead: 'oyayubi', chord: 'koguitar', bass: 'koguitarLow', drum: { K: 'taikoKazu', M: 'kaigara' }, zure: 0.013, level: { lead: 0.54, chord: 0.32, bass: 0.35, drum: 0.40 }, send: { lead: 0.24, chord: 0.14, bass: 0.08, drum: 0.08 } },
+  /* 横笛・三味線・お祭りの 太鼓・ふち・シンバル(S)*/
+  matsuri: { lead: 'yokobue', chord: 'shamisen', bass: 'shamisenLow', drum: { K: 'taikoShiki', M: 'fuchi', S: 'cymbalShiki' }, zure: 0.011, level: { lead: 0.40, chord: 0.32, bass: 0.42, drum: 0.40 }, send: { lead: 0.26, chord: 0.18, bass: 0.10, drum: 0.10 } },
   /* ハーモニカ・木の ギター・やわらかい 太鼓・木 */
-  yuugure: { lead: 'harmonica', chord: 'kiguitar', bass: 'kiguitarLow', drum: { K: 'yawaDaiko', M: 'mokugi' }, zure: 0.014, level: { lead: 0.40, chord: 0.31, bass: 0.33, drum: 0.37 }, send: { lead: 0.26, chord: 0.16, bass: 0.08, drum: 0.10 } },
-  /* 鉄琴・弦・遠い 太鼓・鈴 */
-  hoshizora: { lead: 'tekkin', chord: 'gen', bass: 'genLow', drum: { K: 'tooDaiko', M: 'suzu' }, zure: 0, level: { lead: 0.54, chord: 0.27, bass: 0.27, drum: 0.38 }, send: { lead: 0.34, chord: 0.24, bass: 0.12, drum: 0.26 } }
+  yuugure: { lead: 'harmonica', chord: 'kiguitar', bass: 'kiguitarLow', drum: { K: 'taikoKawa', M: 'mokugi' }, zure: 0.014, level: { lead: 0.40, chord: 0.31, bass: 0.33, drum: 0.37 }, send: { lead: 0.26, chord: 0.16, bass: 0.08, drum: 0.10 } },
+  /* 鉄琴・弦・遠い 太鼓・鈴・シンバル(S)*/
+  hoshizora: { lead: 'tekkin', chord: 'gen', bass: 'genLow', drum: { K: 'taikoOka', M: 'suzu', S: 'cymbalOka' }, zure: 0, level: { lead: 0.54, chord: 0.27, bass: 0.27, drum: 0.38 }, send: { lead: 0.34, chord: 0.24, bass: 0.12, drum: 0.26 } }
 };
 const PARTS = ['lead', 'chord', 'bass', 'drum'], OKU = { dungeon: 1.9 };      // OKU: ひびきを 多くする 曲(ダンジョンは、遠くから 返るように)
 /* ひびき: 計算で 作った 残響の もと */
@@ -2842,16 +2901,23 @@ function kumiOpen(ctx, K, out, song, vol) {
 }
 /* 音符 1つを その 組の 楽器で 鳴らす。again: くり返しの 2周目から。重ねた 音は 低い 音から zure 秒ずつ ずらし、数に 合わせて 小さくする。知らない 太鼓の 字は 鳴らさない(検査で 見つける)*/
 function kumiNote(ctx, K, inp, part, e, t, step, again) {
-  const v = { src: [], all: [] }, len = e.len * step, add = function (w) { v.src = v.src.concat(w.src); v.all = v.all.concat(w.all); };
+  const v = { src: [], all: [] }, len = e.len * step, add = function (w) { if (w) { v.src = v.src.concat(w.src); v.all = v.all.concat(w.all); } };
   if (part === 'drum') e.n.split('+').forEach(function (c) { if (K.drum[c]) add(GAKKI[K.drum[c]](ctx, inp.drum, 0, t, len)); });
   else if (e.fs.length > 1) { const g = ctx.createGain(); g.gain.value = 1 / Math.sqrt(e.fs.length); g.connect(inp[part]); e.fs.forEach(function (f, i) { add(GAKKI[K[part]](ctx, g, f, t + i * K.zure, len, {})); }); v.all.push(g); }
   else add(GAKKI[K[part]](ctx, inp[part], e.f, t, len, { from: again && e.again || e.from, tie: e.tie }));
   return v.src.length ? v : null;
 }
-/* その 曲で いる 音の もと(はじく 音)を、はじめに 使う 順に ならべる: [[はじめに 使う 所, 楽器, 高さ], …] */
-function kumiMoto(K, parts) {
-  const l = [], seen = {}; parts.forEach(function (tr) { const G = tr.part !== 'drum' && GAKKI[K[tr.part]]; if (G && G.moto) tr.ev.forEach(function (e) { e.fs.forEach(function (f) { const k = K[tr.part] + f.toFixed(2); if (!seen[k]) { seen[k] = 1; l.push([e.at, G, f]); } }); }); });
-  return l.sort(function (a, b) { return a[0] - b[0]; });
+/* 大地の 曲 songs(いま 鳴らす 曲が はじめ)で いる 音の もとを、作る 順に ならべる: いま 鳴らす 曲で はじめに 使う 順 → ほかの 曲で はじめに 使う 順(at は 8分音符 いくつ目か。ほかの 曲は +1000)。
+   同じ もとは 1つに して、いちばん 長く 鳴らす 所の 長さで 作る。表は ctx.__plan に 置く */
+function kumiMoto(ctx, K, songs) {
+  const l = [], by = ctx.__plan = {};
+  songs.forEach(function (m, k) { PARTS.forEach(function (p) { parseTrack(m[p]).ev.forEach(function (e) {
+    (p === 'drum' ? e.n.split('+').map(function (c) { return [K.drum[c], 0]; }) : e.fs.map(function (f) { return [K[p], f]; })).forEach(function (x) {
+      const G = GAKKI[x[0]]; if (!G || !G.moto) return; const o = G.moto(x[1], e.len * 30 / m.tempo), b = by[o.name], at = e.at + (k ? 1000 : 0);
+      if (!b) { o.at = at; by[o.name] = o; l.push(o); } else { b.at = Math.min(b.at, at); b.sec = Math.max(b.sec, o.sec); }
+    });
+  }); }); });
+  return l.sort(function (a, b) { return a.at - b.at; });
 }
 function noteFreq(n) {
   const m = /^([A-G])([#b]?)(\d)$/.exec(n); if (!m) return 0;
@@ -2866,7 +2932,7 @@ function parseTrack(str) {
   const a = ev[0], z = ev[ev.length - 1]; if (a && a.at === 0 && z.at + z.len === pos && a.f !== z.f) { z.tie = true; a.again = z.f; }
   return { ev: ev, total: pos };
 }
-M.oto = { GAKKI: GAKKI, KUMI: KUMI, PARTS: PARTS, SFX: SFX, open: kumiOpen, note: kumiNote, parse: parseTrack };
+M.oto = { moto: kumiMoto, calc: motoCalc, bytes: motoBytes, GAKKI: GAKKI, KUMI: KUMI, PARTS: PARTS, SFX: SFX, open: kumiOpen, note: kumiNote, parse: parseTrack };
 const THEMES = {
   field: { id: 'field', floor: 'grass', wall: 'tree', bg: ['#3cbcfc', '#00a800', '#005800'] },
   cave: { id: 'cave', floor: 'floor_cave', wall: 'wall_cave', down: true, bg: ['#2a1800', '#503000', '#a85c10'] },
@@ -2930,7 +2996,7 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
   /* 楽器の 組は コースの oto: { kumi: KUMI の 名前, vol: { 曲の 名前: 大きさ } }。書いて いない コースは、もとの 音(lead と bass だけ)。効果音は、組の 外で いつも 同じ 音。
      BUS: いまの 曲の 出口。曲ごとに 1つ 作る。曲が 変わったら、鳴って いる 音・予約ずみの 音・ひびきの 残りを まとめて 消す。live: まだ 鳴り終わって いない 音。
      音の 部品が 使えない 機械では、もとの 音に もどし(plain)、それも だめなら 鳴らさない。ゲームは 止めない */
-  let AC = null, soundOn = false, bgmName = null, bgmTimer = null, bgmTracks = null, bgmPos = 0, bgmStart = 0, BUS = null, plain = false; const BUS_FADE = 0.05;
+  let AC = null, soundOn = false, bgmName = null, bgmTimer = null, bgmTracks = null, bgmPos = 0, bgmStart = 0, BUS = null, plain = false, motoList = [], motoGen = null, motoTimer = null, bgmWait = false; const BUS_FADE = 0.05;
   function tone(freq, at, dur, type, vol, B) {
     if (!AC || !freq) return null;
     const o = AC.createOscillator(), g = AC.createGain();
@@ -2962,6 +3028,17 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
       (SFX[name] || []).forEach(function (n) { tone(n[0], t, n[1], 'square', 0.07); t += n[1]; });
     } catch (e) { console.error(e); }
   }
+  /* 大地の 6曲の 音の もとを、先に 少しずつ 作って おく(1回に 4ミリ秒 くらいまで。まとめて 作ると 画面が 止まる)。作れない ものは とばす。
+     bgmWait: 曲の はじめ(8分音符 4つ分)の もとが できるのを 待って いる。その 間は 急いで 作り、できたら 曲を 始める */
+  function motoStep() {
+    motoTimer = null; if (!soundOn || !AC) return; const end = performance.now() + (bgmWait ? 8 : 4);
+    while ((motoGen || motoList.length) && performance.now() < end) try { if (!motoGen) { motoGen = motoCalc(AC, motoList[0]); motoGen.at = motoList.shift().at; } if (motoGen.next().done) motoGen = null; } catch (e) { console.error(e); motoGen = null; }
+    if (bgmWait && !motoHead()) bgmGo();
+    if ((motoGen || motoList.length) && !motoTimer) motoTimer = setTimeout(motoStep, bgmWait ? 0 : 20);
+  }
+  function motoHead() { const m = motoGen || motoList[0]; return !!m && m.at < 4; }
+  M.oto.left = function () { return motoList.length + (motoGen ? 1 : 0); };      // まだ 作って いない もとの 数(検査が 使う)
+  function bgmGo() { bgmWait = false; bgmStart = AC.currentTime + BUS_FADE; bgmTimer = setInterval(bgmTick, 80); bgmTick(); }
   /* 80ミリ秒ごとに、0.25秒 先までの 音を 予約する。時こくは「はじめの 時 + 何個目 × 長さ」で 決める(くり返しても ずれない)。画面が 止まって いて 過ぎて しまった 音は、まとめて 鳴らさずに とばす */
   function bgmTick() {
     if (!AC || !bgmTracks || !BUS) return;
@@ -2976,14 +3053,13 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
           });
         });
       }
-      if (T.moto.length) { const m = T.moto.shift(); m[1].moto(AC, m[2]); }      // 先で 使う 音の もとを、1回に 1つずつ 作って おく(まとめて 作ると 画面が 止まる)
     } catch (e) { bgmFail(e); }
   }
   function bgmFail(e) { console.error(e); const again = !plain; plain = true; if (again) playBgm(bgmName); else { clearInterval(bgmTimer); bgmTimer = null; bgmTracks = null; } }
   function playBgm(name) {
     bgmName = name;
     if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
-    bgmTracks = null;
+    bgmTracks = null; bgmWait = false; motoList = []; motoGen = null;
     try {
       closeBus();
       if (!soundOn || !name) return;
@@ -2991,12 +3067,11 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
       const def = (course.music && course.music[name]) || BGM[name]; if (!def) return;
       const oto = course.oto, K = !plain && oto && KUMI[oto.kumi] || null, parts = PARTS.filter(function (p) { return def[p] && (K || p === 'lead' || p === 'bass'); }).map(function (p) { return Object.assign(parseTrack(def[p]), { part: p }); });
       const out = AC.createGain(); out.connect(AC.destination); BUS = { ac: AC, out: out, inp: null, all: [], live: new Set() }; if (K) Object.assign(BUS, kumiOpen(AC, K, out, name, oto.vol[name]));
-      const moto = K ? kumiMoto(K, parts) : []; while (moto.length && moto[0][0] < 4) { const m = moto.shift(); m[1].moto(AC, m[2]); }      // はじめの 音の もとは、鳴らす 前に 作る
-      bgmTracks = { tempo: def.tempo, kumi: K, parts: parts, moto: moto, total: Math.max.apply(null, parts.map(function (p) { return p.total; })) };
-      bgmPos = 0; bgmStart = AC.currentTime + BUS_FADE;
-      bgmTimer = setInterval(bgmTick, 80);
+      const all = course.music; motoList = K ? kumiMoto(AC, K, [def].concat(Object.keys(all).map(function (k) { return all[k]; }).filter(function (m) { return m !== def; }))).filter(function (m) { return !(AC.__moto || {})[m.name] && !(AC.__nai || {})[m.name]; }) : [];
+      bgmTracks = { tempo: def.tempo, kumi: K, parts: parts, total: Math.max.apply(null, parts.map(function (p) { return p.total; })) };
+      bgmPos = 0; bgmWait = motoHead(); if (motoList.length && !motoTimer) motoTimer = setTimeout(motoStep, bgmWait ? 0 : 20);
     } catch (e) { bgmFail(e); return; }
-    bgmTick();
+    if (!bgmWait) bgmGo();
   }
   function setSound(on) {
     soundOn = on; if (S) { S.sound = on; save(); }
