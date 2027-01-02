@@ -33,7 +33,7 @@ const forms = function (t) { return (t.match(FORM) || []).map(plain); };
 const SPLIT = '(function (sel, list) { const bad = [], es = document.querySelectorAll(sel); list.forEach(function (p) { const e = es[p[0]], w = document.createTreeWalker(e, 4), at = []; let n; while ((n = w.nextNode())) for (let i = 0; i < n.length; i++) at.push([n, i]); let from = 0; const lh = parseFloat(getComputedStyle(e).lineHeight);' +
   ' p[1].forEach(function (f) { const i = e.textContent.indexOf(f, from); if (i < 0) { bad.push("ない " + f); return; } from = i + f.length; const y = []; for (let k = i; k < from; k++) { if (/\\s/.test(e.textContent[k])) continue; let r = at[k][0].parentNode.closest(".mf"); if (!r || !e.contains(r)) { r = document.createRange(); r.setStart(at[k][0], at[k][1]); r.setEnd(at[k][0], at[k][1] + 1); } r = r.getBoundingClientRect(); y.push((r.top + r.bottom) / 2); } if (Math.max.apply(null, y) - Math.min.apply(null, y) > lh * 0.5) bad.push(f + "(" + e.textContent + ")"); }); }); return JSON.stringify(bad); })';
 /* 文と 座標が、言葉の とちゅうで 行を かえない(tests/wrap.js の BREAKS) */
-const LINES = '(function () { const B = ' + require('./wrap.js').BREAKS + ', bad = []; document.querySelectorAll("#oth .oth, #oth .ot, #oth .oqt, #oth .osub, #oth .oh span").forEach(function (e) { if (e.getClientRects().length) bad.push.apply(bad, B(e)); }); return JSON.stringify(bad); })()';
+const LINES = '(function () { const B = ' + require('./wrap.js').BREAKS + ', bad = []; document.querySelectorAll("#oth .oth, #oth .ot, #oth .oqt, #oth .oql, #oth .osub, #oth .oh span").forEach(function (e) { if (e.getClientRects().length) bad.push.apply(bad, B(e)); }); return JSON.stringify(bad); })()';
 const svgOf = '(function (f) { const d = document.createElement("div"); d.innerHTML = MathRPG.figure.svg(f); return d.innerHTML; })';
 
 const fitJob = function (cid, sz) {
@@ -70,8 +70,9 @@ const fitJob = function (cid, sz) {
         }
         ok(miss, at + '選ぶ 型で まちがえられる');
       } else if (await c.ev('!!document.querySelector(".opts .opt")')) {      /* 選ぶ 型: 同じ 式の 問題を 作って 正解を 知り、ちがう ものを えらんで けってい */
-        const ex = await c.ev('document.querySelector("#msg .qe").textContent'), all = await c.ev('Array.from(document.querySelectorAll(".opts .opt span")).map(function (b) { return b.textContent; })'); let good = null;
-        for (let i = 0; i < 20000 && !good; i++) { const q = M.buildQuestion(C, id, M.util.makeRng(i)); if (plain(q.expr) === ex) good = plain(q.choices.filter(function (o) { return o.ok; })[0].text); }
+        const ex = await c.ev('document.querySelector("#msg .qe").textContent'), all = await c.ev('Array.from(document.querySelectorAll(".opts .opt > span")).map(function (b) { return b.textContent; })'); let good = null;
+        for (let i = 0; i < 300000 && !good; i++) { const q = M.buildQuestion(C, id, M.util.makeRng(i)); if (plain(q.expr) === ex) good = plain(q.choices.filter(function (o) { return o.ok; })[0].text); }
+        if (!good) { const pick = ((require('./load.js').spec(cid).otehon || {}).pick || {})[id]; if (pick) good = pick(ex.replace(/−/g, '-'), all); }      // 式の 種類が 多くて 見つからない 型は、大地の 表の 別計算で 正解を 知る
         const no = all.findIndex(function (t) { return t !== good; }); if (ok(!!good && all.indexOf(good) >= 0 && no >= 0, at + '選ぶ 型の 正解が 分かる ' + ex + J(all))) { await c.ev('document.querySelectorAll(".opts .opt")[' + no + '].click()'); await sleep(30); await key(c, 'Enter'); }
       }
       await c.until('/不正解/.test(document.getElementById("msg").textContent)'); await key(c, 'Enter'); await key(c, 'Enter'); await c.until('document.querySelector("#msg .ex")');

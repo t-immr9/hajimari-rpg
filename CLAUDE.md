@@ -42,7 +42,7 @@
 | `courses/hj-oka.js` | 「はじまりの大地 ④ 形の丘」 |
 | `tests/check.js` | 自動テスト。全コースを調べ、`layout.js`・`shugyo.js` なども動かす。`node tests/check.js hj-kazu` なら、そのコースだけ |
 | `tests/courses/<コースID>.js` | その大地だけの表(重さ・おともの順・記録のことばの見本など)と検査。書き方は `docs/new-course.md` |
-| `tests/` のほかの検査 | `layout.js` 入力画面とカード、`shugyo.js` 修行、`unrat.js` 有理化、`revenge.js`・`otomo.js`・`movie.js`、`otehon.js` お手本、`furigana.js` ふりがな、`ending.js` おしまいと大地をえらぶ、`wrap.js` 長い式の折り返し、`oto.js` 曲と楽器。`load.js` は、どのコースを調べるかを決める。`chrome.js` は、ブラウザを1つずつ起動して、必ず閉じる(ブラウザを使う検査は、必ずここを通す) |
+| `tests/` のほかの検査 | `layout.js` 入力画面とカード、`shugyo.js` 修行、`narabi.js` 同じ型ばかり続かない出し方、`unrat.js` 有理化、`revenge.js`・`otomo.js`・`movie.js`、`otehon.js` お手本、`furigana.js` ふりがな、`ending.js` おしまいと大地をえらぶ、`wrap.js` 長い式の折り返し、`oto.js` 曲と楽器。`load.js` は、どのコースを調べるかを決める。`chrome.js` は、ブラウザを1つずつ起動して、必ず閉じる(ブラウザを使う検査は、必ずここを通す) |
 | `yomi.js` | ふりがなの読みの表(先生の資料の写し。手で直さない。足りない言葉はコースの `yomi` に書く。`docs/course-format.md` の「3d. ふりがな」) |
 | `docs/course-format.md` | コースファイルの書き方。書式を変えたら必ず更新 |
 | `docs/new-course.md` | 新しい大地を作る人が触ってよいファイルと、進め方 |

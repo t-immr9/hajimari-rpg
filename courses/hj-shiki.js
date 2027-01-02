@@ -1,6 +1,6 @@
 /* ============================================================
  * コース: はじまりの大地 ② 式の里
- * 前半 = 問題の 型 38個(もじの草原・しすうの草原・いこうの森・れんりつの洞窟・てんかいの塔・ふたつの答えの神殿・もやの大蔵)と お手本 38個。
+ * 前半 = 問題の 型 44個(もじの草原・しすうの草原・いこうの森・れんりつの洞窟・てんかいの塔・ふたつの答えの神殿・もやの大蔵)と お手本 44個。
  * 後半 = 敵の 絵・敵・地図・ダンジョン・曲・オープニング・巻物・称号
  * ============================================================ */
 (function () {
@@ -358,6 +358,25 @@ types['hj-formula-y'] = {
   }
 };
 
+types['hj-eq-move-pick'] = {
+  name: '正しく移項した式を選ぶ', level: 2,
+  gen: function (R) {
+    /* px + s = qx + t（解 x は 整数）。正しいのは px - qx = t - s。ほかの 3つは、符号を 変え忘れた もの */
+    const v = pickUntil(function () { const p = R.int(2, 9), q = R.pick([1, -1]) * R.int(2, 8), s = R.pick([1, -1]) * R.int(1, 9), x = R.pick([1, -1]) * R.int(1, 6); return [p, q, s, (p - q) * x + s, x]; },
+      function (v) { return v[0] !== Math.abs(v[1]) && v[3] !== 0 && Math.abs(v[3]) <= 20 && Math.abs(v[3]) !== Math.abs(v[2]) && v[1] * v[4] !== v[2]; }, [5, 2, -3, 9, 4]);
+    const p = v[0], q = v[1], s = v[2], t = v[3], x = v[4];
+    const S = function (n, z) { return (n < 0 ? ' - ' : ' + ') + Math.abs(n) + (z || ''); }, E = function (a, b) { return p + 'x' + S(a * q, 'x') + ' = ' + t + S(b * s); };
+    const L = [[-1, -1], [1, -1], [-1, 1], [1, 1]], D = [null, ['move-sign-x', '= を こえて 動かした x の 項の 符号を 見直そう'], ['move-sign', '= を こえて 動かした 数の 符号を 見直そう'], ['move-sign-both', '= を こえると、符号は どう なるかを 見直そう']];
+    return {
+      text: 'x の 項を 左に、数を 右に 集める。正しい 式は どれか。', expr: p + 'x' + S(s) + ' = ' + q + 'x' + S(t),
+      choices: L.map(function (l, i) { return i === 0 ? { text: E(l[0], l[1]), ok: true } : { text: E(l[0], l[1]), tag: D[i][0], msg: D[i][1] }; }), cols: 1,
+      verify: function () { return p * x + s === q * x + t && L.every(function (l, i) { return (p * x + l[0] * q * x === t + l[1] * s) === (i === 0); }); },     /* 検算：もとの 式の 解を 入れて、左と 右が 同じに なる 式は 1つだけ */
+      hint: '= を こえて 動かした 項は、+ が - に、- が + に 変わる',
+      explain: ['右の ' + q + 'x を 左へ 動かすと' + S(-q, 'x') + '、左の' + S(s) + ' を 右へ 動かすと' + S(-s), '答えは ' + E(-1, -1)]
+    };
+  }
+};
+
 /* ==================== いこうの森 ボス（森の飛脚イコウベエ） ==================== */
 
 types['hj-eq-full'] = {
@@ -470,6 +489,25 @@ types['hj-sys-add'] = {
   }
 };
 
+types['hj-sys-which'] = {
+  name: '足すか、ひくかを選ぶ', level: 1,
+  gen: function (R) {
+    /* 消える 文字の 前の 数は、符号が 同じ（ひく）か 逆（足す）。もう 片方の 文字は、足しても ひいても 消えない。vx … x が 消える。su … 足す */
+    const vx = R.chance(0.5), su = R.chance(0.5);
+    const v = pickUntil(function () { return [R.int(1, 6), R.pick([1, -1]) * R.int(1, 6), R.pick([1, -1]) * R.int(1, 6), R.int(1, 5), R.int(1, 5), R.chance(0.7) ? 1 : -1]; }, function (v) { return Math.abs(v[1]) !== Math.abs(v[2]) && v[0] !== Math.abs(v[1]) && v[0] !== Math.abs(v[2]) && v[3] !== v[4]; }, [2, 3, 1, 4, 2, 1]);
+    const k = v[5] * v[0], k2 = su ? -k : k, A = vx ? [k, v[1]] : [v[1], k], B = vx ? [k2, v[2]] : [v[2], k2];
+    const W = function (c) { return (Math.abs(c) === 1 ? '' : Math.abs(c)); }, F = function (a) { return (a[0] < 0 ? '-' : '') + W(a[0]) + 'x' + (a[1] < 0 ? ' - ' : ' + ') + W(a[1]) + 'y = ' + (a[0] * v[3] + a[1] * v[4]); };
+    const T = ['足すと x が 消える', '足すと y が 消える', 'ひくと x が 消える', 'ひくと y が 消える'], w = (su ? 0 : 2) + (vx ? 0 : 1), z = vx ? 'x' : 'y';
+    return {
+      text: '文字を 1つ 消したい。正しいのは どれか。', expr: F(A) + '、' + F(B),
+      choices: T.map(function (t, i) { return i === w ? { text: t, ok: true } : i % 2 === w % 2 ? { text: t, tag: 'sys-op', msg: '前の 数が 同じ ときと、符号だけ ちがう ときで、どう 変わるか 見直そう' } : { text: t, tag: 'sys-letter', msg: '前の 数の 大きさが 同じ 文字は どちらかを 見直そう' }; }), cols: 1,
+      verify: function () { return [A[0] + B[0], A[1] + B[1], A[0] - B[0], A[1] - B[1]].every(function (n, i) { return (n === 0) === (i === w); }); },     /* 検算：足した ときと ひいた ときの 前の 数を 全部 計算して、0 に なるのは 1つだけ */
+      hint: '前の 数の 大きさが 同じ 文字を さがす。つぎに 符号を くらべる',
+      explain: [z + ' の 前の 数は ' + k + ' と ' + k2 + '。' + (su ? '符号だけ ちがう' : '符号も 同じ'), (su ? '足すと 0 に なる' : 'ひくと 0 に なる') + 'ので、答えは「' + T[w] + '」']
+    };
+  }
+};
+
 /* ---- ふたごヤマネコ ---- */
 types['hj-sys-scale'] = {
   name: '両辺を何倍かして係数をそろえる', level: 1,
@@ -542,6 +580,27 @@ types['hj-sys-back'] = {
       hint: L + ' の 所に ' + (g < 0 ? '(' + g + ')' : g) + ' を 入れてから、' + Z + ' だけを 残す',
       explain: [p + L + ' は ' + p + ' × ' + (g < 0 ? '(' + g + ')' : g) + ' = ' + e + ' なので、' + (kx ? e + ' + y' : 'x' + S(e) + Math.abs(e)) + ' = ' + c, Z + ' = ' + c + (e < 0 ? ' + ' : ' - ') + Math.abs(e) + ' = ' + ans + ' なので、答えは ' + Z + ' = ' + ans],
       mistakes: U.mistakes([ans], M)
+    };
+  }
+};
+
+types['hj-sys-check'] = {
+  name: '両方の式に合う組を選ぶ', level: 2,
+  gen: function (R) {
+    /* ax + by = m、cx + dy = n。正しい 組 1つ、1つ目だけに 合う 組、2つ目だけに 合う 組、x と y を 入れかえた 組 */
+    const at = function (e, x, y) { return e[0] * x + e[1] * y; };
+    const v = pickUntil(function () { const e = [1, R.int(1, 3)], f = [R.int(1, 3), R.pick([-1, -1, 1, -2])], x = R.int(1, 6), y = R.int(1, 6), P = [], Q = []; for (let i = 0; i <= 9; i++) for (let j = 0; j <= 9; j++) { const a = at(e, i, j) === at(e, x, y), b = at(f, i, j) === at(f, x, y); if (i !== j && a && !b && !(i === y && j === x)) P.push([i, j]); if (i !== j && b && !a && !(i === y && j === x)) Q.push([i, j]); } return [e, f, [x, y], P, Q]; },
+      function (v) { const e = v[0], f = v[1], s = v[2]; return s[0] !== s[1] && e[0] * f[1] - e[1] * f[0] !== 0 && v[3].length > 0 && v[4].length > 0 && !(at(e, s[1], s[0]) === at(e, s[0], s[1]) && at(f, s[1], s[0]) === at(f, s[0], s[1])); }, [[1, 2], [1, -1], [3, 2], [[5, 1], [1, 3]], [[4, 3], [2, 1]]]);
+    const e = v[0], f = v[1], s = v[2], L = [s, R.pick(v[3]), R.pick(v[4]), [s[1], s[0]]];
+    const W = function (c) { return Math.abs(c) === 1 ? '' : Math.abs(c); }, F = function (a) { return W(a[0]) + 'x' + (a[1] < 0 ? ' - ' : ' + ') + W(a[1]) + 'y = ' + at(a, s[0], s[1]); }, T = function (p) { return 'x = ' + p[0] + '、y = ' + p[1]; };
+    const D = [null, ['sys-first-only', '2つ目の 式にも 入れて 確かめよう'], ['sys-second-only', '1つ目の 式にも 入れて 確かめよう'], ['sys-swap', 'x と y を 逆に 入れて いないか 見直そう']];
+    const G = function (a) { const n = a[1] * s[1]; return (a[0] === 1 ? '' : a[0] + ' × ') + s[0] + (a[1] < 0 ? ' - ' : ' + ') + (W(a[1]) ? W(a[1]) + ' × ' : '') + s[1] + ' = ' + at(a, s[0], s[1]); };
+    return {
+      text: 'つぎの 2つの 式の 両方に 合う x と y の 組は どれか。', expr: F(e) + '、' + F(f),
+      choices: L.map(function (p, i) { return i === 0 ? { text: T(p), ok: true } : { text: T(p), tag: D[i][0], msg: D[i][1] }; }), cols: 1,
+      verify: function () { const d = e[0] * f[1] - e[1] * f[0], m = at(e, s[0], s[1]), n = at(f, s[0], s[1]); return L.every(function (p, i) { return (p[0] * d === m * f[1] - e[1] * n && p[1] * d === e[0] * n - m * f[0]) === (i === 0); }); },     /* 検算：連立方程式を 計算で 解いて くらべる */
+      hint: '組を 1つずつ 入れて、2つの 式が 両方 正しく なるかを 見る',
+      explain: ['1つ目は ' + G(e) + '、2つ目は ' + G(f), '両方 正しいので、答えは ' + T(s)]
     };
   }
 };
@@ -716,6 +775,24 @@ types['hj-expand-sq'] = {
         { answers: ['0', String(b)], tag: 'sq-mid-forget', msg: 'まん中の x の 項を わすれていないか 見直そう' }]
         .concat(p < 0 ? [{ answers: [String(a), String(-b)], tag: 'neg-mul-sign', msg: 'さいごの 数の 符号を 見直そう' }]
           : p === 2 ? [] : [{ answers: [String(a), String(2 * p)], tag: 'sq-double', msg: '2乗を 2倍と まちがえていないか 見直そう' }]))
+    };
+  }
+};
+
+types['hj-expand-blank'] = {
+  name: 'かっこの中の数を求める', level: 1,
+  gen: function (R) {
+    /* (x + p)(x + a) = x^2 + sx + c の a を 求める。p と a の 大きさは ちがう 数 */
+    const g = R.pick([[1, 1], [1, 1], [1, -1], [-1, 1], [-1, -1]]);
+    const v = pickUntil(function () { return [g[0] * R.int(1, 9), g[1] * R.int(1, 9)]; }, function (v) { return Math.abs(v[0]) !== Math.abs(v[1]) && Math.abs(v[0] + v[1]) > 1; }, [g[0] * 3, g[1] * 5]), p = v[0], a = v[1], s = p + a, c = p * a, ans = String(a);
+    const S = function (n, z) { return (n < 0 ? ' - ' : ' + ') + Math.abs(n) + (z || ''); }, B = function (n) { return n < 0 ? '(' + n + ')' : String(n); };
+    const r = []; for (let i = -9; i <= 9; i++) if (i * i - s * i + c === 0 && i !== p) r.push(i);     /* 検算：足して s、かけて c に なる 数の うち、p でない 方 */
+    return {
+      text: 'かっこを 外すと、つぎの ように なった。a の 値を 求めよ。', expr: '(x' + S(p) + ')(x + a) = x^2' + S(s, 'x') + S(c), form: 'a = □', answers: [ans],
+      num: [r.length === 1 ? r[0] : NaN],
+      hint: 'さいごの ' + c + ' は、かっこの 中の 2つの 数を かけた もの',
+      explain: [p + ' と a を かけると ' + c + ' なので、a = ' + c + ' ÷ ' + B(p) + ' = ' + a, 'たしかめ。' + p + ' + ' + B(a) + ' = ' + s + ' で、x の 前の 数とも 合う。答えは a = ' + a],
+      mistakes: U.mistakes([ans], [{ answers: [String(-a)], tag: 'neg-sign', msg: 'かけた 答えの 符号と 合うか 見直そう' }, { answers: [String(s)], tag: 'mid-read', msg: 'x の 前の 数を、そのまま 答えて いないか 見直そう' }, { answers: [String(c - p)], tag: 'mid-sub', msg: 'さいごの 数は、足した ものか かけた ものかを 見直そう' }])
     };
   }
 };
@@ -953,6 +1030,39 @@ types['hj-quad-coef'] = {
       hint: 'a は x^2 の 前の 数、b は x の 前の 数、c は x の ない 数。符号も いっしょに 読む',
       explain: ['a は x^2 の 前の 数' + (a === 1 ? '。数が ない ときは 1' : ''), (b === 0 ? 'x の 項が ないので b は 0' : 'x の 前の 数は ' + b) + '、' + (c === 0 ? '数の 項が ないので c は 0' : 'さいごの 数は ' + c), '答えは a = ' + a + '、b = ' + b + '、c = ' + c],
       mistakes: U.mistakes(ans, M.slice(0, 3))
+    };
+  }
+};
+
+types['hj-quad-form'] = {
+  name: '解の公式の形にまとめる', level: 2,
+  gen: function (R) {
+    /* √の 中は 計算して 見せる。公式の はじめの -b と、分母の 2a だけを 答える。√の 中は、外に 出せない 数だけ */
+    const sq = function (n) { for (let i = 2; i * i <= n; i++) if (n % (i * i) === 0) return false; return n > 1; };
+    const sb = R.chance(0.6) ? 1 : -1, v = pickUntil(function () { return [R.pick([1, 1, 1, 2, 2, 3]), sb * R.pick([3, 5, 7, 9]), R.pick([1, 1, -1]) * R.int(1, 5)]; }, function (v) { return sq(v[1] * v[1] - 4 * v[0] * v[2]) && Math.abs(v[1]) !== 2 * v[0]; }, [1, sb * 5, 3]), a = v[0], b = v[1], c = v[2], d = b * b - 4 * a * c, ans = [String(-b), String(2 * a)];
+    const S = function (n, z) { return (n < 0 ? ' - ' : ' + ') + Math.abs(n) + (z || ''); }, X = function (p, q) { return 'x = {' + p + ' ± √{' + d + '}/' + q + '}'; }, E = (a === 1 ? '' : a) + 'x^2' + S(b, 'x') + S(c) + ' = 0';
+    return {
+      text: '方程式の 解は、つぎの ように なる。p と q の 値を 求めよ。', expr: E + '、' + X('p', 'q'), form: 'p = □、q = □', answers: ans,
+      verify: function (v) { return [1, -1].every(function (g) { const x = (v[0] + g * Math.sqrt(d)) / v[1]; return Math.abs(a * x * x + b * x + c) < 1e-9; }); },     /* 検算：2つの 解を もとの 式に 入れると 0 */
+      hint: '公式の はじめは -b、分母は 2a',
+      explain: ['a = ' + a + '、b = ' + b + '。-b は ' + -b + '、2a は 2 × ' + a + ' = ' + 2 * a, '答えは p = ' + -b + '、q = ' + 2 * a],
+      mistakes: U.mistakes(ans, [{ answers: [String(b), String(2 * a)], tag: 'formula-b', msg: '公式の はじめが b か -b かを 見直そう' }, { answers: [String(-b), String(a)], tag: 'formula-2a', msg: '分母が a か 2a かを 見直そう' }, { answers: [String(-b), '2'], tag: 'formula-2a', msg: '分母に a を 使ったか 見直そう' }])
+    };
+  }
+};
+
+types['hj-quad-split'] = {
+  name: '±を2つに分けて計算する', level: 2,
+  gen: function (R) {
+    /* x = (m ± k)/r の 2つの 値 u、w。u > w。r は 2 か 4。どちらも 整数 */
+    const v = pickUntil(function () { const r = R.pick([2, 2, 2, 4]), w = R.int(-9, 5), u = w + R.int(1, 11); return [r, u, w]; }, function (v) { const m = v[0] * (v[1] + v[2]) / 2, k = v[0] * (v[1] - v[2]) / 2; return v[1] !== 0 && v[2] !== 0 && m !== 0 && Math.abs(v[1]) !== Math.abs(v[2]) && Math.abs(m) <= 15 && k <= 15 && v[1] <= 9 && !(m + k === -v[2] * v[0]); }, [2, 1, -4]), r = v[0], u = v[1], w = v[2], m = r * (u + w) / 2, k = r * (u - w) / 2, ans = [String(u), String(w)];
+    let f = [null, null]; for (let i = -12; i <= 12; i++) { if (r * i - m === k) f[0] = i; if (r * i - m === -k) f[1] = i; }     /* 検算：r 倍して m を ひくと k か -k に なる 数を さがす */
+    return {
+      text: 'つぎの 式が 表す 2つの 値を 求めよ。', expr: 'x = {' + m + ' ± ' + k + '/' + r + '}', form: 'x = □、□', answers: ans, unordered: [[0, 1]],
+      num: f,
+      hint: '± は「足す」と「ひく」の 2つ。分けて 計算する',
+      explain: ['足す ほうは {' + m + ' + ' + k + '/' + r + '} = {' + (m + k) + '/' + r + '} = ' + u, 'ひく ほうは {' + m + ' - ' + k + '/' + r + '} = {' + (m - k) + '/' + r + '} = ' + w + '。答えは x = ' + u + ' と x = ' + w],
+      mistakes: U.mistakes(ans, [{ answers: [String(u), String(-u)], tag: 'split-minus', msg: 'ひく ほうも、上の 数を 計算し直したか 見直そう' }, { answers: [String(m + k), String(m - k)], tag: 'split-div', msg: 'さいごに ' + r + ' で わったか 見直そう' }], [[0, 1]])
     };
   }
 };
@@ -1341,6 +1451,18 @@ const otehon = {
       { head: '-4 = 2x + y なら', e: 'y = -2x - 4', t: 'y が 右でも 同じ。b は -4', fig: null }],
     next: 'どちらに 動かすか 見て みよう'
   },
+  'hj-eq-move-pick': {
+    title: '= を こえると 符号が 変わる',
+    think: ['項を = の 反対がわへ 動かす ことを、移項と いう。', '移項すると、+ の 項は - に、- の 項は + に なる。'],
+    q: '4x + 3 = 2x + 9', fig: null,
+    steps: [
+      { e: '4x - 2x + 3 = 9', t: '右の 2x を 左へ。- 2x に なる' },
+      { e: '4x - 2x = 9 - 3', t: '左の + 3 を 右へ。- 3 に なる' },
+      { e: '2x = 6', t: '計算すると、x は 3。もとの 式にも 合う' }],
+    ans: '4x - 2x = 9 - 3',
+    after: [{ head: '5x - 3 = 2x + 9 なら', e: '5x - 2x = 9 + 3', t: '左の - 3 は、右へ 動かすと + 3' }],
+    next: 'どの 項が = を こえたかな'
+  },
   /* ---- いこうの森 ボス ---- */
   'hj-eq-full': {
     title: '文字は 左、数は 右',
@@ -1389,6 +1511,18 @@ const otehon = {
       { head: '-3x + y = 5、-x - y = 3 なら', e: '-4x = 8', t: '-3 と -1 を 足す。a は -4', fig: null }],
     next: 'どちらの 文字が 消えるかな'
   },
+  'hj-sys-which': {
+    title: '足す？ ひく？',
+    think: ['文字の 前の 数の、大きさが 同じ 文字を さがす。', '符号が ちがえば 足す。符号も 同じなら ひく。どちらも 0 に なる。'],
+    q: '3x + 2y = 16、x + 2y = 8', fig: { type: 'grid', cols: 3, rows: [['3x', '+2y', '16'], ['x', '+2y', '8']], mid: 2 },
+    steps: [
+      { e: '2y = 2y', t: 'y の 前の 数が、どちらも 2', fig: { type: 'grid', cols: 3, rows: [['3x', '+2y', '16'], ['x', '+2y', '8']], mid: 2, box: [[0, 1, 1, 1]] } },
+      { e: '2y - 2y = 0', t: '符号も 同じなので、ひくと 消える', fig: { type: 'grid', cols: 3, rows: [['3x', '+2y', '16'], ['x', '+2y', '8']], mid: 2, x: [[0, 1], [1, 1]] } },
+      { e: '3x - x = 2x', t: '残るのは x だけ', fig: { type: 'grid', cols: 3, rows: [['3x', '+2y', '16'], ['x', '+2y', '8']], mid: 2, x: [[0, 1], [1, 1]], foot: [[0, 0, '2x'], [2, 2, '8']] } }],
+    ans: 'ひくと y が 消える',
+    after: [{ head: '3x + 2y = 7、5x - 2y = 1 なら', e: '2y - 2y = 0', t: '+2y と -2y。足すと y が 消える', fig: null }],
+    next: '前の 数を くらべて みよう'
+  },
   'hj-sys-scale': {
     title: '式を 何倍か する',
     think: ['両方を 3倍しても、つりあった まま。x の 前の 数は 3 に なる。', '左には 2つの 項が ある。だから、両方の 項に 3 を かける。'],
@@ -1429,6 +1563,18 @@ const otehon = {
       { head: 'x + 4y = 3、y = 2 なら', e: 'x = 3 - 8 = -5', t: 'y の 所に 2 を 入れる。4 × 2 = 8', fig: null },
       { head: '-3x + y = 2、x = -2 なら', e: 'y = 2 - 6 = -4', t: 'かっこを 付ける。-3 × (-2) = 6', fig: null }],
     next: '分かって いる 数を 入れて みよう'
+  },
+  'hj-sys-check': {
+    title: '入れて 確かめる',
+    think: ['連立方程式の 解は、2つの 式の 両方に 合う x と y の 組。', '片方だけに 合う 組は、解では ない。かならず 両方に 入れる。'],
+    q: 'x + 2y = 7、x - y = 1', fig: { type: 'grid', cols: 2, rows: [['', ''], ['', '']], side: ['x = 5、y = 1', 'x = 3、y = 2'], head: ['x + 2y', 'x - y'], pad: [110, 20] },
+    steps: [
+      { e: '5 + 2 × 1 = 7', t: 'x = 5、y = 1 は、1つ目に 合う', fig: { type: 'grid', cols: 2, rows: [['7', ''], ['', '']], side: ['x = 5、y = 1', 'x = 3、y = 2'], head: ['x + 2y', 'x - y'], pad: [110, 20] } },
+      { e: '5 - 1 = 4', t: '2つ目は 1 に ならない。だから ちがう', fig: { type: 'grid', cols: 2, rows: [['7', '4'], ['', '']], x: [[0, 1]], side: ['x = 5、y = 1', 'x = 3、y = 2'], head: ['x + 2y', 'x - y'], pad: [110, 20] } },
+      { e: '3 + 2 × 2 = 7', t: 'x = 3、y = 2 は、1つ目に 合う', fig: { type: 'grid', cols: 2, rows: [['7', '4'], ['7', '']], x: [[0, 1]], side: ['x = 5、y = 1', 'x = 3、y = 2'], head: ['x + 2y', 'x - y'], pad: [110, 20] } },
+      { e: '3 - 2 = 1', t: '2つ目にも 合う。これが 答え', fig: { type: 'grid', cols: 2, rows: [['7', '4'], ['7', '1']], x: [[0, 1]], box: [[1, 0, 1, 1]], side: ['x = 5、y = 1', 'x = 3、y = 2'], head: ['x + 2y', 'x - y'], pad: [110, 20] } }],
+    ans: 'x = 3、y = 2',
+    next: '2つとも 確かめよう'
   },
   'hj-sys-addsub': {
     title: '足すだけで 解ける',
@@ -1506,6 +1652,17 @@ const otehon = {
     after: [
       { head: '(x - 4)^2 = x^2 + ax + b なら', e: '(x - 4)^2 = x^2 - 8x + 16', t: 'a は -8。b は - が 2つで 16', fig: null }],
     next: 'まん中は 2つ あるよ'
+  },
+  'hj-expand-blank': {
+    title: 'かくれた 数を さがす',
+    think: ['かっこの かけ算を、長方形の 広さで 考える。', '右下の 広さは、かっこの 中の 2つの 数を かけた もの。'],
+    q: '(x + 3)(x + a)\n = x^2 + 8x + 15', same: { expr: '(x + 3)(x + a) = x^2 + 8x + 15' }, fig: { type: 'area', top: ['x', 'a'], side: ['x', '3'], cells: [['x^2', ''], ['3x', '15']] },
+    steps: [
+      { e: '15 ÷ 3 = 5', t: '右下は 3 と a を かけて 15。a は 5', fig: { type: 'area', top: ['x', '5'], side: ['x', '3'], cells: [['x^2', '5x'], ['3x', '15']], box: [[1, 1]], fill: { '1,1': 'y' } } },
+      { e: '3 + 5 = 8', t: 'たしかめ。x の 前の 数とも 合う', fig: { type: 'area', top: ['x', '5'], side: ['x', '3'], cells: [['x^2', '5x'], ['3x', '15']], box: [[0, 1], [1, 0]] } }],
+    ans: 'a = 5',
+    after: [{ head: '(x - 2)(x + a) = x^2 + 4x - 12 なら', e: '-12 ÷ (-2) = 6', t: 'マイナスどうしの わり算は プラス', fig: null }],
+    next: 'さいごの 数から 考えよう'
   },
   'hj-expand-diff': {
     title: 'まん中が 消える',
@@ -1640,6 +1797,30 @@ const otehon = {
       { head: 'x^2 + 4x - 3 = 0 なら', e: 'a = 1、b = 4、c = -3', t: 'x^2 は 1つなので、a は 1', fig: gCoef([['x^2', '+4x', '-3'], ['1', '4', '-3']]) },
       { head: '2x^2 - 7x = 0 なら', e: 'a = 2、b = -7、c = 0', t: 'x の ない 数が ないので、c は 0', fig: gCoef([['2x^2', '-7x', ''], ['2', '-7', '0']]) }],
     next: '符号も いっしょに 読もう'
+  },
+  'hj-quad-form': {
+    title: '公式に 数を 入れる',
+    think: ['解の 公式は x = {-b ± √{b^2 - 4ac}/2a}。', '√の 中は もう 計算して ある。はじめの -b と、分母の 2a を 入れる。'],
+    q: 'x^2 + 5x + 3 = 0、x = {p ± √{13}/q}', fig: { type: 'grid', cols: 3, rows: [['x^2', '+5x', '+3'], ['', '', '']], head: ['a', 'b', 'c'] },
+    steps: [
+      { e: 'a = 1、b = 5', t: 'x^2 の 前の 数と、x の 前の 数', fig: { type: 'grid', cols: 3, rows: [['x^2', '+5x', '+3'], ['1', '5', '3']], head: ['a', 'b', 'c'] } },
+      { e: '-b = -5', t: 'はじめの 数は、b の 符号を かえた もの。p は -5' },
+      { e: '2 × 1 = 2', t: '分母は 2a。q は 2' },
+      { e: 'x = {-5 ± √{13}/2}', t: '解は この 形に なる' }],
+    ans: 'p = -5、q = 2',
+    after: [{ head: '3x^2 - 7x + 1 = 0 なら', e: 'x = {7 ± √{37}/6}', t: 'b が -7 なので -b は 7。2a は 6', fig: null }],
+    next: '-b と 2a を 思い出そう'
+  },
+  'hj-quad-split': {
+    title: '± を 2つに 分ける',
+    think: ['± は「足す」と「ひく」を まとめて 書いた 記号。', '√ が ない ときは、2つに 分けて さいごまで 計算する。'],
+    q: 'x = {-3 ± 5/2}', fig: null,
+    steps: [
+      { e: '{-3 + 5/2} = {2/2} = 1', t: '足す ほう' },
+      { e: '{-3 - 5/2} = {-8/2} = -4', t: 'ひく ほう。上は -3 - 5 で -8。2つとも 答え' }],
+    ans: 'x = 1、-4',
+    after: [{ head: 'x = {6 ± 2/4} なら', e: '{6 + 2/4} = 2', t: 'ひく ほうは {4/4} で 1' }],
+    next: '足す ほうから 計算しよう'
   },
   'hj-quad-disc': {
     title: '√の 中を 計算する',
@@ -2242,21 +2423,21 @@ const enemies = {
   // いこうの森(オオカミは 1階と 2階で 出す 型が ちがう。下の dungeons の types)
   ookami: foe('いこうオオカミ', 'hj-ookami', ['hj-eq-add', 'hj-eq-move'], { level: 2, hp: 1, atk: 1 }),
   tanuki: foe('つりあいタヌキ', 'hj-tanuki', ['hj-eq-mul', 'hj-eq-frac1'], { level: 2, hp: 1, atk: 1 }),
-  kamereon: foe('へんけいカメレオン', 'hj-kamereon', ['hj-formula-y'], { level: 3, hp: 1.2, atk: 1 }),
+  kamereon: foe('へんけいカメレオン', 'hj-kamereon', ['hj-formula-y', 'hj-eq-move-pick'], { level: 3, hp: 1.2, atk: 1 }),
   ikoubee: { name: '森の飛脚イコウベエ', sprite: 'hj-b-mori2', boss: true, level: 5, hp: 6, atk: 1.2, line: 'あっしは 森の飛脚イコウベエ。=を こえて 運べば 符号が 変わる。これが 道の おきてよ!',
     winLine: 'こいつは おみごと! 荷物も 符号も、まちがいなく 届いたねえ。さあ、通っておくんなせえ',
     item: '「つりあい ちょうちん」を 手に 入れた! = の 左と 右に、いつも 同じ 数だけ 明かりが ともる。',
     types: ['hj-eq-full', 'hj-eq-frac2'] },
   // れんりつの洞窟
-  gomushi: foe('けしけしゴムシ', 'hj-gomushi', ['hj-sys-add'], { level: 3, hp: 1, atk: 1 }),
+  gomushi: foe('けしけしゴムシ', 'hj-gomushi', ['hj-sys-add', 'hj-sys-which'], { level: 3, hp: 1, atk: 1 }),
   yamaneko: foe('ふたごヤマネコ', 'hj-yamaneko', ['hj-sys-scale'], { level: 4, hp: 1.2, atk: 1 }),
-  wani: foe('だいにゅうワニ', 'hj-wani', ['hj-sys-subst', 'hj-sys-back'], { level: 5, hp: 1.3, atk: 1 }),
+  wani: foe('だいにゅうワニ', 'hj-wani', ['hj-sys-subst', 'hj-sys-back', 'hj-sys-check'], { level: 5, hp: 1.3, atk: 1 }),
   rentoritsu: { name: '洞窟の双子レンとリツ', sprite: 'hj-b-doukutsu2', boss: true, level: 6, hp: 6, atk: 1.2, line: 'ぼくらは 洞窟の双子 レンとリツ。どちらかを 消さないと、もう 1人は 見えないよ!',
     winLine: 'すごいや! レンも リツも、ちゃんと 見つけて もらえたね。2人で 道を あけるよ。どうぞ!',
     item: '「双子の 太鼓」を 手に 入れた! いっしょに 打つと、2つの どちらにも 合う 音が 見つかる。',
     types: ['hj-sys-addsub', 'hj-sys-scaled', 'hj-sys-subst-full'] },
   // てんかいの塔
-  kujaku: foe('てんかいクジャク', 'hj-kujaku', ['hj-expand-mid', 'hj-expand-sq'], { level: 8, hp: 1.2, atk: 1 }),
+  kujaku: foe('てんかいクジャク', 'hj-kujaku', ['hj-expand-mid', 'hj-expand-sq', 'hj-expand-blank'], { level: 8, hp: 1.2, atk: 1 }),
   sai: foe('わとさサイ', 'hj-sai', ['hj-expand-diff'], { level: 8, hp: 1.2, atk: 1 }),
   kuma: foe('くくりクマ', 'hj-kuma', ['hj-factor-pair', 'hj-factor-common'], { level: 9, hp: 1.3, atk: 1 }),
   tenkaizou: { name: '塔の大工テンカイゾウ', sprite: 'hj-b-tou2', boss: true, level: 11, hp: 6, atk: 1.2, line: 'わしは 塔の大工テンカイゾウ。広げるのも、まとめるのも、同じ 道具で できるんじゃ!',
@@ -2266,7 +2447,7 @@ const enemies = {
   // ふたつの答えの神殿
   zou: foe('ゼロゼロゾウ', 'hj-zou', ['hj-quad-zero', 'hj-quad-common'], { level: 12, hp: 1.2, atk: 1 }),
   maimai: foe('プラマイマイ', 'hj-maimai', ['hj-quad-sqrt'], { level: 13, hp: 1.3, atk: 1 }),
-  kamonohashi: foe('こうしきカモノハシ', 'hj-kamonohashi', ['hj-quad-coef'], { level: 14, hp: 1.3, atk: 1 }),
+  kamonohashi: foe('こうしきカモノハシ', 'hj-kamonohashi', ['hj-quad-coef', 'hj-quad-form', 'hj-quad-split'], { level: 14, hp: 1.3, atk: 1 }),
   nijikaihime: { name: '神殿の主ニジカイヒメ', sprite: 'hj-b-shinden2', boss: true, level: 16, hp: 6, atk: 1.2, line: 'わらわは ニジカイヒメ。かけて 0 なら、どちらかが 0。2つの 答えを 見つけてみよ!',
     winLine: 'あっぱれ! 2つの 答えを、1つも わすれずに 見つけたのう。もやも 晴れた。通るが よい',
     item: '「二またの 笛」を 手に 入れた! 音の 出る 穴が 2つ。どちらを ふいても、正しい 音が 鳴る。',

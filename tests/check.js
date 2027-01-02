@@ -1969,12 +1969,20 @@ if (process.env.MATHRPG_OTEHON !== '0') {
   if (hr.status !== 0) { fails++; console.log('  ✗ お手本(ブラウザ)の 検査に 失敗(node tests/otehon.js で くりかえせる)'); }
 } else console.log('\n■ お手本(ブラウザ): MATHRPG_OTEHON=0 なので とばした');
 
-/* ふりがな: 見え方・オンとオフ・設定・ほかの コースは そのまま(ブラウザ。tests/furigana.js)。
+/* 同じ 型ばかり 続かない 出し方・通しプレイ・ダンジョンの 途中の 前の 記録(tests/narabi.js)。
+   Chrome が ない パソコンでは、ブラウザの 所だけ とばす。MATHRPG_NARABI=0 で とばせる */
+if (process.env.MATHRPG_NARABI !== '0') {
+  const nr = spawnSync(process.execPath, [path.join(__dirname, 'narabi.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
+  checks++;
+  if (nr.status !== 0) { fails++; console.log('  ✗ 型の 出し方の 検査に 失敗(node tests/narabi.js で くりかえせる)'); }
+} else console.log('\n■ 型の 出し方: MATHRPG_NARABI=0 なので とばした');
+
+/* ふりがな: 見え方・オンとオフ・設定・ほかの コースは そのまま(ブラウザ。tests/furigana.js)。長いので 大地ごとに 分けて、続けて 動かす。
    Chrome が ない パソコンでは とばす。MATHRPG_FURIGANA=0 で とばせる */
 if (process.env.MATHRPG_FURIGANA !== '0') {
-  const fr = spawnSync(process.execPath, [path.join(__dirname, 'furigana.js')].concat(ONLY || []), { stdio: 'inherit', timeout: 1800000 });
-  checks++;
-  if (fr.status !== 0) { fails++; console.log('  ✗ ふりがな(ブラウザ)の 検査に 失敗(node tests/furigana.js で くりかえせる)'); }
+  const F = require('./furigana.js'), ids = ONLY ? [].concat(ONLY) : F.ids(), bad = F.each(ids);
+  checks += ids.length;
+  bad.forEach(id => { fails++; console.log('  ✗ ふりがな(ブラウザ)の 検査に 失敗(node tests/furigana.js ' + id + ' で くりかえせる)'); });
 } else console.log('\n■ ふりがな(ブラウザ): MATHRPG_FURIGANA=0 なので とばした');
 
 /* 曲と 楽器: 正しい 曲が 正しい 楽器で 鳴る・くり返しの つなぎ目・大きさ・効果音・音の 部品が 使えない 機械(ブラウザ。tests/oto.js)。

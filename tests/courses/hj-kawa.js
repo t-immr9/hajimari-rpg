@@ -86,6 +86,9 @@ function right(id, q) {
     const f = fn(q.expr), l = f(-2), c = f(0), r = f(2), ok = q.choices.filter(function (x) { return x.ok; }); if (ok.length !== 1) return false;
     return ok[0].text === (id === 'hj-linear-dir' ? (r > l ? '上がる' : r < l ? '下がる' : 'ずっと 同じ 高さ') : same(l + r, 2 * c) ? (r > l ? '右上がりの 直線' : '右下がりの 直線') : l + r > 2 * c ? '上に 開く 曲線' : '下に 開く 曲線');
   }
+  if (id === 'hj-para-width') {      // 選ぶ 型: 同じ x で いちばん はやく 高く(低く)なる ものが、いちばん せまい
+    const h = q.choices.map(function (c) { return Math.abs(fn(c.text)(10)); }), top = Math.max.apply(null, h); return q.choices.length === 3 && new Set(h).size === 3 && q.expr === q.choices.map(function (c) { return c.text; }).join('、') && q.choices.every(function (c, i) { return !!c.ok === (h[i] === top); });
+  }
   if (!v.length || !v.every(isFinite)) return false;
   switch (id) {
     case 'hj-ratio-simplify': {
@@ -118,6 +121,14 @@ function right(id, q) {
       const f = fn(eqIn(t)), x = /x = (-?\d+) の とき、y の 値/.exec(t); if (!x || (id === 'hj-para-val') !== /x\^2/.test(t)) return false;
       const w = /1m の 重さが (\d+)g/.exec(t) || /タイルを (\d+)まい/.exec(t); return f(+x[1]) === v[0] && (!w || f(1) === +w[1]);
     }
+    case 'hj-prop-table': {      // 文と 表の 両方から。y ÷ x が 同じ
+      const p = at(t), w = /。x = (\d+) の とき、y の 値を 求めよ。$/.exec(t), f = q.fig; if (!w || !/x に 比例し/.test(t) || f.type !== 'table' || f.head[0] !== 'x' || f.rows.length !== 1 || f.rows[0][0] !== 'y') return false;
+      const col = function (x) { return f.rows[0][f.head.indexOf(String(x))]; }; return +f.head[1] < +f.head[2] && col(p[0]) === String(p[1]) && col(w[1]) === '？' && v[0] * p[0] === p[1] * w[1];
+    }
+    case 'hj-inv-val': { m = /y = (-?\{\d+\/x\}) で、x = (-?\d+) の とき、y の 値を 求めよ。$/.exec(t); const s = /面積が (\d+)cm/.exec(t); return !!m && same(calc(m[1], { x: +m[2] }), v[0]) && (!s || +m[2] * v[0] === +s[1]) && (!/水を|面積/.test(t) || (+m[2] > 0 && v[0] > 0)); }
+    case 'hj-linear-b': { m = /y = (-?\d+)x \+ b (?:は、点 \((-?\d+), (-?\d+)\) を 通る。|で、x = (-?\d+) の とき y = (-?\d+)。)/.exec(t); return !!m && +m[1] * (m[2] || m[4]) + v[0] === +(m[3] || m[5]); }
+    case 'hj-para-x': { const f = fn(eqIn(t)), y = /で、y = (-?\d+) (?:に なる|の とき)/.exec(t), w = /タイルを (\d+)まい/.exec(t); return !!y && /x\^2/.test(t) && v[0] > 0 && f(v[0]) === +y[1] && (!w || f(1) === +w[1]) && [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(function (x) { return f(x) === +y[1]; }).length === 1; }
+    case 'hj-prob-count': { const n = /(?:が|玉が) (\d+)(まい|こ) (?:あり|ある|入って)/.exec(t), k = /確率は \{(\d+)\/(\d+)\}/.exec(t); return !!n && !!k && gcd(+k[1], +k[2]) === 1 && v[0] * k[2] === n[1] * k[1] && v[0] > 0 && v[0] < +n[1] && q.form === '□ ' + n[2] && new RegExp('何' + n[2] + ' あるか。$').test(t); }
     case 'hj-prop-two': case 'hj-inv-two': {
       const p = at(t), w = /。(x|y) = (-?\d+) の とき、(x|y) の 値を 求めよ。$/.exec(t), inv = id === 'hj-inv-two'; if (!w || w[1] === w[3] || q.form !== w[3] + ' = □' || /反比例/.test(t) !== inv) return false;
       const x = w[1] === 'x' ? +w[2] : v[0], y = w[1] === 'y' ? +w[2] : v[0]; return inv ? x * y === p[0] * p[1] : x * p[1] === y * p[0];
@@ -164,6 +175,10 @@ function env(id, D, s) {
       const inv = id === 'hj-inv-two', p = at(/の とき y =/.test(h) ? h : q), a = inv ? p[0] * p[1] : p[1] / p[0], w = /(?:。|^)(x|y) = (-?\d+) の とき(?:、|の)/.exec(h || q); if (!w) return { a: a };
       const o = inv ? a / w[2] : w[1] === 'x' ? a * w[2] : w[2] / a; return w[1] === 'x' ? { a: a, x: +w[2], y: o } : { a: a, x: o, y: +w[2] };
     }
+    case 'hj-prop-table': { const p = at(q); return { y: p[1] / p[0] * /。x = (\d+)/.exec(q)[1] }; }
+    case 'hj-inv-val': { const m = /y = (\{\d+\/x\}) で、x = (-?\d+)/.exec(q); return { y: calc(m[1], { x: +m[2] }) }; }
+    case 'hj-linear-b': { const m = /y = (-?\d+)x \+ b.+\((-?\d+), (-?\d+)\)/.exec(h || q); return { b: m[3] - m[1] * m[2] }; }
+    case 'hj-para-x': { const f = fn(eqIn(h || q)), y = +/で、? ?y = (-?\d+)/.exec(h || q)[1]; return { x: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(function (x) { return f(x) === y; })[0] }; }
     case 'hj-linear-dir': return { y: fn(h || q)(1) };
     case 'hj-linear-read': return { x: 7 };
     case 'hj-linear-rate': return {};
@@ -179,12 +194,13 @@ const LISTS = {
   'hj-median': { 0: up(N('7、2、12、4、9')).join('、'), 1: L5.slice(1, 4).join('、'), 2: String(med(L5)) },
   'hj-quartile-calc': { 0: String(quart(Q7)[1]), 1: Q7.slice(0, 3).join('、'), 2: Q7.slice(4).join('、') },
   'hj-quartile-box': { 0: '6', 1: '14', 4: '8' }, 'hj-prob-one': { 0: [1, 2, 3, 4, 5, 6].join('、'), 1: [1, 2, 3, 4, 5, 6].filter(cond('4以下')).join('、') },
-  'hj-coord-read': { 2: '( -2 , 4 )' }
+  'hj-coord-read': { 2: '( -2 , 4 )' }, 'hj-para-width': { 0: '2', 1: '5', 2: '{1/2}' }
 };
 /* 答えの あとの 行の、さいごの 値(見出しの 問題を ここで 計算した もの)。null は 比や 2つの 値で、行の 中だけで 見る */
 const AFTER = {
   'hj-ratio-simplify': [null], 'hj-ratio-blank': [20 / 12 * 3, null], 'hj-pct-ten': [400 * 0.7], 'hj-pct-off': [100 * 1.2, 100 - 8], 'hj-pct-rate': [100 * 120 / 160, 100 * 200 / 160], 'hj-pct-base': [120 * 100 / 30],
   'hj-speed-dist': [70 * 5], 'hj-speed-speed': [60 / 4], 'hj-speed-time': [480 / 80], 'hj-speed-unit': [70 / SEC['分'] * SEC['時'], 4 * MET.km], 'hj-unit-rate': [48 / 4], 'hj-mean': [(2 + 3 + 5 + 14) / 4],
+  'hj-prop-table': [24 * 2 / 6], 'hj-inv-val': [12 / -4], 'hj-linear-b': [1 + 2 * 3], 'hj-para-x': [-27 / -3], 'hj-para-width': [], 'hj-prob-count': [20 * 3 / 4],      // 2027-01-02 に 足した 型
   'hj-prop-a': [-5], 'hj-prop-val': [-15, 15], 'hj-inv-a': [-14], 'hj-coord-read': [null, null], 'hj-prop-two': [28 / 4, -15 / 3], 'hj-inv-two': [24 / 6, 24 / 12],
   'hj-linear-dir': [3, 4], 'hj-linear-read': [null, -1], 'hj-linear-graph': [-2 / 1, 4 / 2], 'hj-linear-rate': [-10 / 5], 'hj-linear-dy': [-4 * 2], 'hj-linear-two': [(-5 - 4) / (4 - 1), 3 - 2 * (13 - 3) / (4 - 2)], 'hj-linear-cross': [-6, 2],
   'hj-para-val': [3 * 4, -3 * 4], 'hj-para-a': [-20 / 4], 'hj-para-dir': [-4, 3], 'hj-para-rate-step': [-16 + 1], 'hj-para-range': [null, -4], 'hj-para-rate': [2 + 4, -3 + 1],
@@ -193,7 +209,7 @@ const AFTER = {
 };
 /* お手本の 1行が 正しいか(全部の 型を ここで 見る) */
 function line(id, D, s) {
-  const all = D.steps.concat(D.after), k = all.indexOf(s), want = (LISTS[id] || {})[k], e = s.e.replace(/\n/g, ''); if (want !== undefined) return e === want;
+  const all = D.steps.concat(D.after || []), k = all.indexOf(s), want = (LISTS[id] || {})[k], e = s.e.replace(/\n/g, ''); if (want !== undefined) return e === want;
   try {
     const E = env(id, D, s); if (!e.split('、').every(function (p) { return rowOk(p, E); })) return false;
     if (id === 'hj-linear-read' && /x/.test(e)) return [0, 1, -4].every(function (x) { return rowOk(e, { x: x }); });
@@ -228,7 +244,7 @@ function figWrong(f, E) {
   else if (f.type === 'span') { if (f.bar) ck(+f.bar === f.to - f.from, '階級の はば'); if (f.name) ck(+f.name * 2 === f.from + f.to, 'まん中'); (f.go || []).forEach(function (g) { ck(+g[1] * 2 === f.to - f.from, '半分'); }); }
   else if (f.type === 'boxplot') { const v = f.rows[0].v; (f.drop || []).forEach(function (n) { ck(v.indexOf(n) >= 0, '丸で 囲む 数'); }); if (f.over) ck(v.indexOf(f.over[0]) >= 0 && v.indexOf(f.over[1]) >= 0 && (f.over[2] === '' || f.over[1] - f.over[0] === +f.over[2]), '箱の 上の 矢印'); }
   else if (f.type === 'dice') { ck(!f.label || f.label === '36', 'ますの 数'); }
-  else if (f.type === 'bars') { const n = f.bars[0].g[0].length; f.bars[0].under.forEach(function (u) { if (u[1] !== '？') ck(num(u[1]) * n === num(f.bars[0].over[0][1]), '1つ分の 数'); }); }
+  else if (f.type === 'bars') { const b = f.bars[0], n = b.g[0].length, whole = b.over ? num(b.over[0][1]) : E; b.under.forEach(function (u) { if (u[1] !== '？') ck(num(u[1]) * n === whole, '1つ分の 数'); }); if (b.box) ck(b.g[0].split('').every(function (c, i) { return (c !== '.') === (i >= b.box[0] && i < b.box[1]); }), '囲みと 色'); }      // E: 図に 全体の 数を 書かない ときの 全体(例の 文の 数)
   else ck(false, '知らない 図 ' + f.type);
   return bad.join('・');
 }
@@ -238,8 +254,8 @@ module.exports = {
      level = 場所ごとの 型の level(草原 / ダンジョンの 1階・2階…・ボス)、review = 草原の 型を もう一度 出す、もやの水門の 敵 */
   weight: {
     one: ['hj-ratio-simplify', 'hj-ratio-blank', 'hj-pct-ten', 'hj-pct-off', 'hj-pct-rate', 'hj-pct-base', 'hj-speed-dist', 'hj-speed-speed', 'hj-speed-time', 'hj-speed-unit', 'hj-unit-rate', 'hj-mean',
-      'hj-prop-a', 'hj-prop-val', 'hj-inv-a', 'hj-coord-read', 'hj-linear-dir', 'hj-linear-read', 'hj-linear-graph', 'hj-linear-rate', 'hj-linear-dy',
-      'hj-para-val', 'hj-para-a', 'hj-para-dir', 'hj-para-rate-step', 'hj-median', 'hj-class-val', 'hj-rel-freq', 'hj-quartile-box', 'hj-prob-one'],
+      'hj-prop-a', 'hj-prop-val', 'hj-prop-table', 'hj-inv-a', 'hj-inv-val', 'hj-coord-read', 'hj-linear-dir', 'hj-linear-read', 'hj-linear-graph', 'hj-linear-rate', 'hj-linear-dy', 'hj-linear-b',
+      'hj-para-val', 'hj-para-a', 'hj-para-x', 'hj-para-dir', 'hj-para-rate-step', 'hj-para-width', 'hj-median', 'hj-class-val', 'hj-rel-freq', 'hj-quartile-box', 'hj-prob-one', 'hj-prob-count'],
     many: ['hj-prop-two', 'hj-inv-two', 'hj-linear-two', 'hj-linear-cross', 'hj-para-range', 'hj-para-rate', 'hj-prob-dice2', 'hj-quartile-calc', 'hj-linear-area', 'hj-pct-word', 'hj-sample-est'],
     last: ['hj-ratio-blank', 'hj-prob-one'], lastBoss: 'henkaan', review: ['moya_hibari'],
     level: { kurabe: [0], hayase: [0], hirei: [1, 2, 3], katamuki: [1, 2, 3], houbutsu: [1, 2, 3], katayori: [1, 2, 3], suimon: [2, 2, 2, 4] }
@@ -268,7 +284,7 @@ module.exports = {
   },
   otehon: {
     /* 答えの 書き方: 「120 円」「時速 50 km」「傾き 3」「およそ 120 個」「x = 8」。例の 文は 読まない */
-    calc: function (s, e) { const m = /^(?:[秒分時]速 |傾き |切片 |最大値 |最小値 |およそ |[xy] = )?(-?\d+)(?: (?:円|%|km|時間|個))?$/.exec(s); if (m) return +m[1]; try { return calc(s, e); } catch (err) { return null; } },
+    calc: function (s, e) { const m = /^(?:[秒分時]速 |傾き |切片 |最大値 |最小値 |およそ |[xy] = )?(-?\d+)(?: (?:円|%|km|時間|個|まい|こ))?$/.exec(s); if (m) return +m[1]; try { return calc(s, e); } catch (err) { return null; } },
     line: line, env: env,
     seed: { 'hj-median': 6075309, 'hj-quartile-calc': 23178 },      // 例が めったに 出ない 型。この 番号の 乱数で 例と 同じ 問題が 出る
     /* 図だけで 決まる 型: 図の 点・箱が 例と 同じか */
@@ -306,7 +322,7 @@ module.exports = {
           m.rows.forEach(function (r, y) { r.split('').forEach(function (ch, x) { if (lg[ch].zone || lg[ch].tile === 'hashi3' || lg[ch].tile === 'susuki' || lg[ch].event) ok(seen[x + ',' + y] || (lg[ch].solid && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(function (d) { return seen[(x + d[0]) + ',' + (y + d[1])]; })), id + ' の (' + x + ',' + y + ')「' + ch + '」に 歩いて 行ける'); }); }); }); });
       /* 2つの 階に 出る 敵: 階ごとに 決めた 型だけ */
       const ft = function (d, e) { return C.dungeons[d].floors.map(function (f) { return f.enemies.indexOf(e) < 0 ? null : w.floorTypes(f, e); }); };
-      ok(J([ft('katamuki', 'kitsune'), ft('katamuki', 'zakana'), ft('houbutsu', 'senzankou'), ft('katayori', 'dachou')]) === J([[['hj-linear-dir'], ['hj-linear-rate']], [['hj-linear-graph'], ['hj-linear-dy']], [['hj-para-val'], ['hj-para-dir']], [['hj-rel-freq'], ['hj-prob-one']]]) && C.dungeons.suimon.floors.every(function (f) { return !f.types; }), '階ごとの 型');
+      ok(J([ft('katamuki', 'kitsune'), ft('katamuki', 'zakana'), ft('houbutsu', 'senzankou'), ft('katayori', 'dachou')]) === J([[['hj-linear-dir'], ['hj-linear-rate']], [['hj-linear-graph'], ['hj-linear-dy', 'hj-linear-b']], [['hj-para-val'], ['hj-para-dir']], [['hj-rel-freq'], ['hj-prob-one', 'hj-prob-count']]]) && C.dungeons.suimon.floors.every(function (f) { return !f.types; }), '階ごとの 型');
       ok(Object.keys(C.dungeons).every(function (d) { return !C.dungeons[d].paper; }), '計算用紙の 知らせ(paper)は 使っていない(数の浜・式の里と 同じ)');
       ok(!/"kari|かりの |仮/.test(J([C.enemies, C.maps, C.dungeons, C.titles, C.scrolls, C.intro, C.otomo, C.zones])), '仮の ものが のこって いない');
       /* 開く: 水門への 道と 曲線は「ひら」 */
@@ -331,7 +347,7 @@ module.exports = {
         [q.text, q.expr || '', fill(q), q.hint].concat(q.explain, (q.mistakes || []).map(function (m) { return m.msg; }), (q.choices || []).map(function (c) { return c.text + ' ' + (c.msg || ''); })).forEach(function (t) { texts++; ok(!NG.test(t), tag + ': 1x、0x などが 出る「' + t + '」'); });
         if (q.answers && q.answers.length === 2 && q.answers[0] !== q.answers[1]) ok(M.judgeAny(q, q.answers.slice().reverse()).result !== 'correct', tag + ': 答えを 入れかえても 正解に なる');
         /* 確率: 約分して いない 答えは、数の浜の 分数の 型と 同じ「入れ直し」。小さな 分数の ままの 答えは 正解 */
-        if (/^hj-prob-/.test(id)) {
+        if (/^hj-prob-(one|dice2)$/.test(id)) {      // hj-prob-count は 答えが まい数(整数)
           const p = q.answers[0].split('/'), r = id === 'hj-prob-one' ? one(q.text) : [two(q.text).length, 36], raw = r.join('/'); ok(q.keys.indexOf('分数') >= 0 && M.judgeAny(q, q.answers).result === 'correct' && gcd(+p[0], +p[1]) === 1, tag + ': 分数の キー・約分ずみ');
           [raw, p[0] * 2 + '/' + p[1] * 2].forEach(function (u) { if (u !== q.answers[0]) { loose++; [false, true].forEach(function (b) { ok(M.judgeAny(q, [u], b).result === 'unsimplified', tag + ': ' + u + ' は 入れ直し'); }); } });
         }
@@ -339,7 +355,7 @@ module.exports = {
         q.explain.forEach(function (t) { (t.match(/[-+×÷=:()\d.^{}/ ]+|[^-+×÷=:()\d.^{}/ ]+/g) || []).forEach(function (f, k, l) { if (f.trim().split(' = ').length < 2 || /[a-z]$/.test(l[k - 1] || '') || /^[a-z]/.test(l[k + 1] || '')) return; sums++; ok(T.tryDo(tag + ' の 解説', function () { return rowOk(f.trim()); }) === true, tag + ': 解説の 式「' + f + '」'); }); });
         /* 図: 方眼と はっきりした 軸の ある 図は、点も 数も 方眼の 中 */
         if (q.fig && q.fig.type === 'geo') { ok(item(q.fig, 'grid').length === 1 && item(q.fig, 'axis').length === 1 && item(q.fig, 'axis')[0].strong === true, tag + ': 方眼と 軸'); item(q.fig, 'point').forEach(function (p) { ok(p.p.every(function (n) { return Number.isInteger(n) && Math.abs(n) <= 5; }), tag + ': 点が 方眼の 交わる 所に ない'); }); item(q.fig, 'text').forEach(function (t) { const n = +t.s; ok(Math.abs(n) === 5 && (t.p[1] === n && Math.abs(t.p[0]) < 1 || Math.abs(t.p[0] - n) <= 0.5 && Math.abs(t.p[1]) < 1), tag + ': 目もりの 数の 場所'); }); }
-        else ok(!q.fig || id === 'hj-quartile-box', tag + ': 知らない 図');
+        else ok(!q.fig || id === 'hj-quartile-box' || id === 'hj-prop-table', tag + ': 知らない 図');
       }
       kinds[id] = Object.keys(set).length; ok(kinds[id] >= 15, id + ': 種類が 15 以上(' + kinds[id] + ')');
     });
@@ -349,11 +365,11 @@ module.exports = {
     ok(J(C.heavy) === J(['hj-linear-area', 'hj-pct-word', 'hj-sample-est']), '計算用紙を 使う 型');
 
     /* お手本 */
-    ok(J(O.list(C)) === J(Object.keys(C.types)) && O.list(C).length === 41, 'お手本は 41個、型と 同じ 順');
+    ok(J(O.list(C)) === J(Object.keys(C.types)) && O.list(C).length === 47, 'お手本は 47個、型と 同じ 順');
     const hits = []; let figs = 0; Object.keys(C.otehon).forEach(function (id) {
-      const D = C.otehon[id], L = D.steps.concat(D.after); [D.title, D.q, D.ans, D.next].concat(D.think, L.map(function (s) { return s.e; }), L.map(function (s) { return s.t; }), L.map(function (s) { return s.head || ''; })).forEach(function (t) { if (NG.test(t)) hits.push(id + ' ' + t); });
-      ok(AFTER[id] && AFTER[id].length === D.after.length, 'お手本 ' + id + ': 答えの あとの 行の 数');
-      O.stages(D, false).forEach(function (s, k) { if (!s.fig) return; figs++; ok(!/[\u3400-\u9fff々ァ-ヶ]/.test(J(s.fig)), 'お手本 ' + id + ' ' + k + ': 図の 言葉は ひらがなだけ'); const w = T.tryDo('お手本 ' + id + ' ' + k + ' の 図', function () { return figWrong(s.fig); }); ok(w === '', 'お手本 ' + id + ' ' + k + ' の 図: ' + w); });
+      const D = C.otehon[id], L = D.steps.concat(D.after || []); [D.title, D.q, D.ans, D.next].concat(D.think, L.map(function (s) { return s.e; }), L.map(function (s) { return s.t; }), L.map(function (s) { return s.head || ''; })).forEach(function (t) { if (NG.test(t)) hits.push(id + ' ' + t); });
+      ok(AFTER[id] && AFTER[id].length === (D.after || []).length, 'お手本 ' + id + ': 答えの あとの 行の 数');
+      O.stages(D, false).forEach(function (s, k) { if (!s.fig) return; figs++; ok(!/[\u3400-\u9fff々ァ-ヶ]/.test(J(s.fig)), 'お手本 ' + id + ' ' + k + ': 図の 言葉は ひらがなだけ'); const w = T.tryDo('お手本 ' + id + ' ' + k + ' の 図', function () { return figWrong(s.fig, id === 'hj-prob-count' ? N(D.q)[0] : undefined); }); ok(w === '', 'お手本 ' + id + ' ' + k + ' の 図: ' + w); });
     });
     ok(hits.length === 0, 'お手本に 1x などが ない ' + J(hits)); ok(figs > 200, 'お手本の 図の 数 ' + figs);
     /* 図を 例の 問題と くらべる: 丸の 数、箱ひげ図、さいころの ます */

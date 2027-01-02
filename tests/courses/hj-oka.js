@@ -109,6 +109,11 @@ const FORM = {
   'hj-vol-prism': function (t, f, v) { const n = N(t.replace(/m\^[23]/g, '')), p = /πcm/.test(t) ? Math.PI : 1; return same(v, n.slice(0, /^底面積/.test(t) ? 2 : 3).reduce(function (a, b) { return a * b; }, p)); },
   'hj-vol-cone': function (t, f, v) { const n = N(t.replace(/m\^[23]/g, '').replace('1つの 辺', '')), p = /πcm/.test(t) ? Math.PI : 1; return same(v, (/^底面積/.test(t) ? n[0] : n[0] * n[0]) * n[1] / 3 * p); },
   'hj-poly-sum': function (t, f, v) { const m = /図の (.+?)角形/.exec(t), n = item(f, 'poly')[0].pts.length; return m ? KANJI[m[1]] === n && v === (n - 2) * 180 : v === N(t)[0] / 180 + 2; },
+  /* 2027-01-02 に 足した 型。四角形: 4つの 角は かいた 図と 同じで、分かって いる 3つと 合わせて 360° */
+  'hj-quad-angle': function (t, f, v) { const g = givenOf(f); return item(f, 'poly')[0].pts.length === 4 && g.length === 3 && item(f, 'angle').length === 4 && g[0] + g[1] + g[2] + v === 360 && angles(f, v) && g.indexOf(v) < 0; },
+  'hj-similar-shadow': function (t, f, v) { const n = N(t); return n.length === 3 && v * n[1] === n[0] * n[2] && n[1] < n[2]; },
+  'hj-similar-times': function (t, f, v) { const a = /面積が (\d+)倍に なった。1辺の 長さは 何倍/.exec(t), b = /1辺の 長さが (\d+)倍に なる .+面積は 何倍/.exec(t); return !a !== !b && (a ? v * v === +a[1] && v > 0 : v === b[1] * b[1]); },
+  'hj-sector-arc': function (t, f, v) { const l = +/円周は (\d+)cm/.exec(t)[1], c = +/中心角が (\d+)°/.exec(t)[1], g = givenOf(f); return v * 360 === l * c && g.length === 1 && g[0] === c && near(fanDeg(f), c, 0.3) && angles(f, v) && item(f, 'circle').length === 1 && near(D2(item(f, 'poly')[0].pts[0], item(f, 'circle')[0].c), 0, 1e-6); },
   'hj-poly-ext': function (t, f, v) { const m = /^正(.+?)角形の 1つの (内|外)角/.exec(t), a = item(f, 'angle')[0]; return m ? near(m[2] === '外' ? 360 / KANJI[m[1]] : 180 - 360 / KANJI[m[1]], v, 1e-9) && angles(f, v) : same(360 / N(t)[1], v) && N(a.label)[0] === N(t)[1] && angles(f, v); },
   'hj-cong-side': function (t, f, v) {
     const m = /三角形([A-Z]{3}) と 三角形([A-Z]{3}) は/.exec(t), P = NAMES(f), w = /(辺|角)([A-Z]+) は 何/.exec(t), pr = [[0, 1], [1, 2], [0, 2]], d = function (T, e) { return D2(P[T[e[0]]], P[T[e[1]]]); }; if (!pr.every(function (e) { return near(d(m[1], e), d(m[2], e), 1e-6); })) return false;
@@ -150,6 +155,14 @@ function right(id, q) {
   const t = q.text, f = q.fig, a = q.answers;
   if (id === 'hj-construct') { const w = SAKUZU.filter(function (r) { return r[0].test(t); }); return w.length === 1 && J(q.choices.filter(function (c) { return c.ok; }).map(function (c) { return c.text; })) === J([w[0][1]]); }
   if (id === 'hj-cong-cond') return q.choices.filter(function (c) { return c.ok; }).map(function (c) { return c.text; }).join() === { sss: '3組の 辺が それぞれ 等しい', sas: '2組の 辺と その間の 角が それぞれ 等しい', asa: '1組の 辺と その両端の 角が それぞれ 等しい' }[condOf(f)];
+  if (id === 'hj-cong-need') {      // 等しい 2組の 辺の 文字から。どちらの 三角形でも、2つの 辺に 出てくる 頂点の 角で、対応も 合って いる
+    const m = /^三角形(ABC) と 三角形([D-F]{3}) で、([A-C]{2}) = ([D-F]{2})、([A-C]{2}) = ([D-F]{2})。/.exec(t); if (!m) return false; const both = function (p, r) { return p.split('').filter(function (c) { return r.indexOf(c) >= 0; }); }, a = both(m[3], m[5]), b = both(m[4], m[6]), to = function (w) { return w.split('').map(function (c) { return m[2][m[1].indexOf(c)]; }).sort().join(); };
+    return a.length === 1 && b.length === 1 && to(m[3]) === m[4].split('').sort().join() && to(m[5]) === m[6].split('').sort().join() && q.choices.length === 3 && q.choices.every(function (c) { const w = /^角([A-C]) = 角([D-F])$/.exec(c.text); return !!w && to(w[1]) === w[2] && !!c.ok === (w[1] === a[0] && w[2] === b[0]); });
+  }
+  if (id === 'hj-pyth-check') {      // 3つの 辺を それぞれ 2乗して、短い 2つの 和と 長い 1つを くらべる。どれも 三角形に なる 長さ
+    const L = q.choices.map(function (c) { return c.text.split('、').map(function (s) { if (!/cm$/.test(s)) throw new Error('長さで ない ' + s); return calc(s.replace(/cm$/, '')); }).sort(function (x, y) { return x - y; }); }), sq = function (x) { return x * x; };
+    return q.expr === q.choices.map(function (c) { return '(' + c.text.replace(/cm/g, '').replace(/、/g, ', ') + ')'; }).join('、') && L.length === 3 && L.every(function (s, i) { return s.length === 3 && s[0] + s[1] > s[2] + 1e-9 && near(sq(s[0]) + sq(s[1]), sq(s[2]), 1e-9) === !!q.choices[i].ok; }) && q.choices.filter(function (c) { return c.ok; }).length === 1;
+  }
   if (id === 'hj-proof-order') { let n = 0; perms(q.order.length).forEach(function (p) { if (proofOk(p.map(function (i) { return q.order[i]; }))) n++; }); return n === 1 && proofOk(q.order) && proofFig(q); }
   if (id === 'hj-similar-ratio' || id === 'hj-similar-side') {
     const S = simTri(f), e = S.e.filter(function (x) { return x[2] || x[3]; }), n = function (s) { return N(s)[0]; };
@@ -195,11 +208,12 @@ function condOf(f) {
 const WORD = {
   'hj-angle-parallel': { 0: '65' }, 'hj-area-para': { 0: '9', 1: '6' }, 'hj-area-unit': { 1: '7 × 10000' }, 'hj-area-circle': { 1: '5 × π × 5' }, 'hj-circle-len': { 1: '16 × π', 2: '16π' }, 'hj-vol-unit': { 4: '250' }, 'hj-poly-ext': { 0: '360' },
   'hj-cong-side': { 0: 'ABC、EFD', 1: 'DE = CA', 2: 'CA = 7', 3: '角F = 角B' }, 'hj-cong-cond': { 0: '2', 1: '1', 3: '3' }, 'hj-parallel-bend': { 0: '35', 1: '50' }, 'hj-similar-ratio': { 0: '12 : 20', 2: '3 : 5', 3: '5 : 3' }, 'hj-similar-area': { 2: '1 : 9' },
-  'hj-midpoint': { 0: 'AB = AM × 2', 1: 'BC = MN × 2' }, 'hj-circ-cen': { 0: '40' }, 'hj-construct': { 0: 'AM = BM', 1: 'AP = BP', 2: '90°', 3: '角の 二等分線', 4: '垂線' }
+  'hj-cong-need': { 0: 'AB = DE、BC = EF', 1: '角B', 2: '角B = 角E', 3: '角C = 角F' }, 'hj-midpoint': { 0: 'AB = AM × 2', 1: 'BC = MN × 2' }, 'hj-circ-cen': { 0: '40' }, 'hj-construct': { 0: 'AM = BM', 1: 'AP = BP', 2: '90°', 3: '角の 二等分線', 4: '垂線' }
 };
 /* 答えの あとの 行(「〜なら」)の 答え。見出しの 数から、べつに 計算した もの */
 const AFTER = {
   'hj-angle-tri': [180 - 90 - 35], 'hj-angle-ext': [110 - 45], 'hj-angle-parallel': [65, 65], 'hj-area-tri': [84 / 2, 3 * 7], 'hj-area-para': [14, (4 + 10) * 3], 'hj-area-unit': [4, 600], 'hj-area-circle': [36 * Math.PI], 'hj-circle-len': [15 * Math.PI], 'hj-vol-prism': [140, 100 * Math.PI], 'hj-vol-cone': [12 * 5, 60 * Math.PI], 'hj-vol-unit': [5000, 250],
+  'hj-quad-angle': [360 - 90 - 90 - 60], 'hj-cong-need': [null], 'hj-similar-shadow': [12 / 3 * 2], 'hj-similar-times': [49], 'hj-sector-arc': [24 * 270 / 360], 'hj-pyth-check': [5],      // 2027-01-02 に 足した 型
   'hj-poly-sum': [360, 7], 'hj-poly-ext': [9, 108], 'hj-cong-side': [null], 'hj-cong-cond': [null, 3], 'hj-isosceles-ext': [70, 65], 'hj-parallel-bend': [60], 'hj-proof-order': [null], 'hj-similar-ratio': [null], 'hj-similar-side': [21, 20], 'hj-similar-area': [25, 49], 'hj-midpoint': [18, 65], 'hj-similar-par': [15 - 9, 6], 'hj-similar-area2': [16, 0.75],
   'hj-circ-ins': [45, 35], 'hj-circ-cen': [150], 'hj-circ-dia': [60], 'hj-sector-frac': [5 / 12, 135], 'hj-construct': [null, null], 'hj-sector-len': [18, 60], 'hj-circ-same': [58], 'hj-pyth-hyp': [85], 'hj-pyth-leg2': [72], 'hj-pyth-root': [9], 'hj-tri-45': [7, 8], 'hj-tri-30': [7, Math.sqrt(48)], 'hj-pyth-full': [5, Math.sqrt(84)], 'hj-dist': [5], 'hj-equi': [Math.sqrt(75)], 'hj-box-diag': [Math.sqrt(75)], 'hj-cyl-surface': [48]
 };
@@ -214,7 +228,7 @@ function line(id, D, s) {
 }
 /* 図だけで 決まる 型の 例: 文と、図の 中の 文字(かいた 順)。見た目の 向きは 問わない */
 const LB = function (f) { return item(f, 'text').map(function (t) { return t.s; }).concat(item(f, 'angle').map(function (a) { return a.label; }).filter(Boolean)); };
-const EX = { 'hj-angle-parallel': ['65°', 'x'], 'hj-area-para': ['6cm', '9cm', '7cm'], 'hj-parallel-bend': ['35°', '50°', 'x'], 'hj-circ-ins': ['140°', 'x'], 'hj-circ-cen': ['x', '40°'], 'hj-circ-dia': ['40°', 'x'], 'hj-sector-frac': ['72°'], 'hj-sector-len': ['9cm', '80°'], 'hj-circ-same': ['40°', 'x'], 'hj-pyth-hyp': ['2', '5', 'c'], 'hj-pyth-leg2': ['9', '5', 'x'], 'hj-tri-45': ['5', 'x', '45°'], 'hj-tri-30': ['5', 'x'], 'hj-pyth-full': ['2', '6', 'x'], 'hj-similar-ratio': ['12cm', '20cm', '○', '○', '×', '×'], 'hj-similar-side': ['12cm', 'x', '○', '○', '×', '×'], 'hj-cong-side': ['6cm', '9cm', '7cm'] };
+const EX = { 'hj-quad-angle': ['80°', '95°', '110°', 'x'], 'hj-angle-parallel': ['65°', 'x'], 'hj-area-para': ['6cm', '9cm', '7cm'], 'hj-parallel-bend': ['35°', '50°', 'x'], 'hj-circ-ins': ['140°', 'x'], 'hj-circ-cen': ['x', '40°'], 'hj-circ-dia': ['40°', 'x'], 'hj-sector-frac': ['72°'], 'hj-sector-len': ['9cm', '80°'], 'hj-circ-same': ['40°', 'x'], 'hj-pyth-hyp': ['2', '5', 'c'], 'hj-pyth-leg2': ['9', '5', 'x'], 'hj-tri-45': ['5', 'x', '45°'], 'hj-tri-30': ['5', 'x'], 'hj-pyth-full': ['2', '6', 'x'], 'hj-similar-ratio': ['12cm', '20cm', '○', '○', '×', '×'], 'hj-similar-side': ['12cm', 'x', '○', '○', '×', '×'], 'hj-cong-side': ['6cm', '9cm', '7cm'] };
 function isExample(id, q, D) {
   if (id === 'hj-area-para') return /平行四辺形の/.test(q.text) && q.answers[0] === '54' && J(LB(q.fig).sort()) === J(EX[id].slice().sort());      // 文が「紙」でも、長さが 同じなら 例と 同じ
   if (id === 'hj-proof-order') return q.text.indexOf('△ABC は、AB = AC。辺BC の まん中の 点を M と する。') === 0; if (q.text !== D.q || !D.same) return false;
@@ -229,7 +243,7 @@ module.exports = {
      level = 場所ごとの 型の level(草原 / ダンジョンの 1階・2階…・ボス)、review = 草原の 型を もう一度 出す、もやの天文台の 敵 */
   weight: {
     one: ['hj-angle-tri', 'hj-angle-ext', 'hj-angle-parallel', 'hj-area-tri', 'hj-area-para', 'hj-area-unit', 'hj-area-circle', 'hj-circle-len', 'hj-vol-prism', 'hj-vol-cone', 'hj-vol-unit',
-      'hj-poly-sum', 'hj-poly-ext', 'hj-cong-side', 'hj-cong-cond', 'hj-similar-ratio', 'hj-similar-side', 'hj-similar-area', 'hj-midpoint', 'hj-circ-ins', 'hj-circ-cen', 'hj-circ-dia', 'hj-sector-frac', 'hj-construct', 'hj-pyth-hyp', 'hj-pyth-leg2', 'hj-pyth-root', 'hj-tri-45', 'hj-tri-30'],
+      'hj-poly-sum', 'hj-quad-angle', 'hj-poly-ext', 'hj-cong-side', 'hj-cong-cond', 'hj-cong-need', 'hj-similar-ratio', 'hj-similar-side', 'hj-similar-shadow', 'hj-similar-area', 'hj-similar-times', 'hj-midpoint', 'hj-circ-ins', 'hj-circ-cen', 'hj-circ-dia', 'hj-sector-frac', 'hj-construct', 'hj-sector-arc', 'hj-pyth-hyp', 'hj-pyth-leg2', 'hj-pyth-root', 'hj-tri-45', 'hj-tri-30', 'hj-pyth-check'],
     many: ['hj-isosceles-ext', 'hj-parallel-bend', 'hj-proof-order', 'hj-similar-par', 'hj-similar-area2', 'hj-sector-len', 'hj-circ-same', 'hj-pyth-full', 'hj-dist', 'hj-equi', 'hj-box-diag', 'hj-cyl-surface'],
     last: ['hj-circ-ins', 'hj-similar-side'], lastBoss: 'zukeiboshi', review: ['moya_kounotori'],
     level: { kadokko: [0], hirosa: [0], takaku: [1, 2, 3], utsushie: [1, 2, 3], madoka: [1, 2, 3], chokkaku: [1, 2, 3], tenmondai: [1, 1, 1, 4] }
@@ -247,7 +261,7 @@ module.exports = {
   pwOtomo: { pw: 'さみひゆああああああごあああぬあごあああああああぬちぬ', otomo: 'moya_karasu', lv: 12, gold: 88 },      // おともを 連れた ことば(いちばん 後ろの 番号)
 
   /* ふりがなの 画面の 検査で 開く 所(書き方は tests/courses/hj-kazu.js) */
-  seeFig: ['hj-angle-tri', 'hj-angle-ext', 'hj-angle-parallel', 'hj-area-tri', 'hj-area-para', 'hj-area-unit', 'hj-area-circle', 'hj-circle-len', 'hj-vol-unit', 'hj-poly-sum', 'hj-poly-ext', 'hj-cong-side', 'hj-cong-cond', 'hj-isosceles-ext', 'hj-parallel-bend', 'hj-proof-order', 'hj-similar-ratio', 'hj-similar-side', 'hj-similar-area', 'hj-midpoint', 'hj-similar-par', 'hj-similar-area2', 'hj-circ-ins', 'hj-circ-cen', 'hj-circ-dia', 'hj-sector-frac', 'hj-sector-len', 'hj-circ-same', 'hj-pyth-hyp', 'hj-pyth-leg2', 'hj-tri-45', 'hj-tri-30', 'hj-pyth-full', 'hj-dist', 'hj-equi', 'hj-box-diag', 'hj-cyl-surface'],       // 図を 見ながら 打つ 型(tests/layout.js が、図が 全部 見えるかを 調べる)
+  seeFig: ['hj-angle-tri', 'hj-angle-ext', 'hj-angle-parallel', 'hj-area-tri', 'hj-area-para', 'hj-area-unit', 'hj-area-circle', 'hj-circle-len', 'hj-vol-unit', 'hj-poly-sum', 'hj-quad-angle', 'hj-poly-ext', 'hj-cong-side', 'hj-cong-cond', 'hj-isosceles-ext', 'hj-parallel-bend', 'hj-proof-order', 'hj-similar-ratio', 'hj-similar-side', 'hj-similar-area', 'hj-midpoint', 'hj-similar-par', 'hj-similar-area2', 'hj-circ-ins', 'hj-circ-cen', 'hj-circ-dia', 'hj-sector-frac', 'hj-sector-arc', 'hj-sector-len', 'hj-circ-same', 'hj-pyth-hyp', 'hj-pyth-leg2', 'hj-tri-45', 'hj-tri-30', 'hj-pyth-full', 'hj-dist', 'hj-equi', 'hj-box-diag', 'hj-cyl-surface'],       // 図を 見ながら 打つ 型(tests/layout.js が、図が 全部 見えるかを 調べる)
   movieLight: 0.08,      // ムービーの 絵の 平均の 明るさ。はじめから さいごまで 夜なので、ほかの 大地(0.15)より 小さい(tests/movie.js)
   screens: { tap: [['丘の広場', 2, 4], ['長老', 10, 8], ['看板', 7, 5], ['宿屋', 4, 7, 3], ['教会', 12, 7, 3]], movie: [1500, 6500, 10600, 14000], scroll: 'kado', dungeon: 'takaku', boss: 'takakunosuke', longName: '塔の時計師エンシュウサイ' },
   /* 星の 夜の 丘の ムービー。plan = 場面の ならび */
@@ -260,9 +274,9 @@ module.exports = {
   },
   otehon: {
     /* 答えの 書き方: 「x = 60°」「42 cm^2」「25π cm^2」「円の {1/5}」「BC = 15 cm」「c^2 = 29」。例の 文は 読まない */
-    calc: function (s, e) { const m = /^(?:(?:x|[A-E]{2}|[a-z]\^2) = |円の )?(.+?)(?:°| c?m(?:\^[23])?)?$/.exec(s); try { return calc(m[1].replace(/√(\d+)/g, '√{$1}'), e); } catch (err) { return null; } },
+    calc: function (s, e) { const m = /^(?:(?:x|[A-E]{2}|[a-z]\^2) = |円の )?(.+?)(?:°| c?m(?:\^[23])?| 倍)?$/.exec(s); try { return calc(m[1].replace(/√(\d+)/g, '√{$1}'), e); } catch (err) { return null; } },
     line: line, isExample: isExample,
-    seed: { 'hj-cong-cond': 895, 'hj-dist': 15989 },      // 例が めったに 出ない 型。この 番号の 乱数で 例と 同じ 問題が 出る
+    seed: { 'hj-cong-cond': 895, 'hj-dist': 15989, 'hj-pyth-check': 4717 },      // 例が めったに 出ない 型。この 番号の 乱数で 例と 同じ 問題が 出る
     across: ['hj-sector-frac'],      // さいごの 行が 確かめの 型
     unit: { 'hj-sector-len': 'π', 'hj-cyl-surface': 'π' },      // さいごの 行(2 × 2 = 4 など)に π を 付けると 答え
     env: function () { return {}; }
@@ -347,7 +361,7 @@ module.exports = {
     ok(J(C.heavy) === J(['hj-equi', 'hj-box-diag', 'hj-cyl-surface']), '計算用紙を 使う 型');
 
     /* お手本 */
-    ok(J(O.list(C)) === J(Object.keys(C.types)) && O.list(C).length === 41, 'お手本は 41個、型と 同じ 順');
+    ok(J(O.list(C)) === J(Object.keys(C.types)) && O.list(C).length === 47, 'お手本は 47個、型と 同じ 順');
     const hits = []; let figs = 0; Object.keys(C.otehon).forEach(function (id) {
       const D = C.otehon[id], L = D.steps.concat(D.after); [D.title, D.q, D.ans, D.next].concat(D.think, L.map(function (s) { return s.e; }), L.map(function (s) { return s.t; }), L.map(function (s) { return s.head || ''; })).forEach(function (t) { if (NG.test(t)) hits.push(id + ' ' + t); });
       ok(AFTER[id] && AFTER[id].length === D.after.length, 'お手本 ' + id + ': 答えの あとの 行の 数');

@@ -4,6 +4,7 @@
  *   node tests/wrap.js hj-shiki  … 1つのコースだけ
  * 全部の 型の 問題の 式を、はば 320 と 390 の 問題の 枠に 出して、
  *   ・1行に 入る 式は 1行の まま(折り返しの まとまりを 作らない ときと 同じ 高さ)
+ *   ・式を「、」で ならべた ものは、1つ1つの 式が 行に 入るなら「、」の あとだけで 切れる
  *   ・入らない 式は「=」の 前で 切れる。それでも 入らない ときだけ、かっこの 外の + - の 前で 切れる。+ - = が 行の 終わりに 残らない・かっこの 中で 切れない
  * を 調べる。
  * 文(問題文・ヒント・解説・答え・ひとこと・コースの せりふと 看板)は、はば 320 と 390、ふりがな オンと オフで 出して、
@@ -82,7 +83,8 @@ const page = function (SEEDS, LONG) {
     el.innerHTML = U.exprHTML(e).replace(/<span class="fe">/g, '<span>'); const h0 = el.getBoundingClientRect().height;      // まとまりを 作らない とき
     Object.assign(el.style, { whiteSpace: 'nowrap', display: 'inline-block', padding: 0 });
     const eq = Math.max.apply(null, e.split(/(?= = )/).map(function (x) { el.innerHTML = U.mathHTML(x.trim()); return el.getBoundingClientRect().width; }));      // 「=」の 前で 切った とき、いちばん 長い 行の はば
-    out.push({ id: id, e: e, l: l, h: h, h0: h0, over: over, eq: eq <= w - 0.5 });
+    const p = e.split(/(?<=、)/), li = p.length > 1 && !/[ぁ-ん一-龠]/.test(e) && Math.max.apply(null, p.map(function (x) { el.innerHTML = U.mathHTML(x); return el.getBoundingClientRect().width; })) <= w - 0.5;      // 「、」で ならべた 式の 1つ1つが、行に 入るか
+    out.push({ id: id, e: e, l: l, h: h, h0: h0, over: over, eq: eq <= w - 0.5, li: li });
   };
   one('見本', LONG);
   Object.keys(C.types).forEach(function (id) { for (let i = 0; i < SEEDS; i++) { const q = M.buildQuestion(C, id, U.makeRng(i * 7919 + 26)); if (q.expr) one(id, q.expr); } });
@@ -102,8 +104,8 @@ async function main() {
         const at = cid + ' ' + w + ' ' + r.id + ': ' + (r.l.join(' / ') || r.e); ok(r.over <= 0, at + ' 横に はみ出す');
         if (!r.l.length) { ok(Math.abs(r.h - r.h0) < 0.6, at + ' 1行の 高さが 変わる'); return; }
         if (r.l.length > 1) n++;      // 分数の ある 式は、1行でも 高い
-        r.l.forEach(function (x, i) { const d = (x.match(/\(/g) || []).length - (x.match(/\)/g) || []).length; ok(d === 0 && (i === r.l.length - 1 || !/[-−+±×÷=]$/.test(x)) && (!i || /^[-−+±=]/.test(x)), at + ' の ' + (i + 1) + '行目'); });
-        if (r.eq && / = /.test(r.e)) ok(r.l.slice(1).every(function (x) { return x[0] === '='; }), at + ' は「=」の 前だけで 入る');
+        r.l.forEach(function (x, i) { const d = (x.match(/\(/g) || []).length - (x.match(/\)/g) || []).length; ok(d === 0 && (i === r.l.length - 1 || !/[-−+±×÷=]$/.test(x)) && (!i || (r.li ? /、$/.test(r.l[i - 1]) : /^[-−+±=]/.test(x))), at + ' の ' + (i + 1) + '行目'); });
+        if (r.eq && !r.li && / = /.test(r.e)) ok(r.l.slice(1).every(function (x) { return x[0] === '='; }), at + ' は「=」の 前だけで 入る');
       });
       if (w === 320) ok(R[0].l.join('/') === '(x − 1)^2 − (x − 1)(x − 3)/= ax + b', cid + ' 見本 ' + R[0].l.join('/'));
       if (fails === f0) console.log('  ✓ ' + cid + ' はば ' + w + ': 式 ' + R.length + ' 種類、2行 以上に なる もの ' + n);

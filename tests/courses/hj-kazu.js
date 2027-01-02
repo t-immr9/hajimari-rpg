@@ -9,7 +9,7 @@ module.exports = {
   /* 問題の 重さ。one = 1手の 型(ザコ)、many = 2〜3手の 型(ボス)、last = さいごの ボスだけに まぜる 軽い 型、lastBoss = さいごの ボス、
      level = 場所ごとの 型の level(草原 / 洞窟の 1階・2階・ボス) */
   weight: {
-    one: ['hj-dec-x10', 'hj-dec-frac', 'hj-frac-same', 'hj-frac-reduce', 'hj-frac-common', 'hj-frac-one-minus', 'hj-frac-int', 'hj-frac-add-one', 'hj-frac-mul', 'hj-reciprocal', 'hj-frac-div', 'hj-mul-blank', 'hj-int-sub', 'hj-dec-add', 'hj-div-rem', 'hj-gcd', 'hj-lcm', 'hj-prime-find', 'hj-factorize-exp', 'hj-neg-add', 'hj-neg-plain', 'hj-neg-sub', 'hj-neg-mul', 'hj-neg-pow', 'hj-sqrt-int', 'hj-sqrt-mul', 'hj-sqrt-simplify', 'hj-sqrt-add', 'hj-sqrt-rat-blank'],
+    one: ['hj-dec-x10', 'hj-dec-frac', 'hj-frac-same', 'hj-frac-reduce', 'hj-frac-common', 'hj-frac-one-minus', 'hj-frac-int', 'hj-frac-add-one', 'hj-frac-mul', 'hj-reciprocal', 'hj-frac-div', 'hj-mul-blank', 'hj-int-sub', 'hj-dec-add', 'hj-div-rem', 'hj-gcd', 'hj-lcm', 'hj-common-mult', 'hj-prime-find', 'hj-factorize-exp', 'hj-factorize-back', 'hj-neg-add', 'hj-neg-plain', 'hj-neg-sub', 'hj-neg-mul', 'hj-neg-pow', 'hj-sqrt-int', 'hj-sqrt-mul', 'hj-sqrt-simplify', 'hj-sqrt-add', 'hj-sqrt-rat-blank'],
     many: ['hj-frac-add', 'hj-frac-mix', 'hj-factorize-full', 'hj-lcm-word', 'hj-neg-order', 'hj-neg-pow-calc', 'hj-sqrt-sum', 'hj-sqrt-rat-full', 'hj-num-total'],
     last: ['hj-frac-add-one', 'hj-neg-plain', 'hj-sqrt-simplify'], lastBoss: 'hifumin',
     level: { sunahama: [0], shiokaze: [0], baisuu: [1, 2, 3], bunsuu: [1, 2, 3], plusminus: [2, 2, 3], nekko: [2, 2, 3], toudai: [2, 2, 2, 4] }
@@ -28,7 +28,7 @@ module.exports = {
   pwOtomo: { pw: 'さやどがあああああけごあくあぬあごあああああああぬぼぎ', otomo: 'moya_hebi', lv: 12, gold: 88 },      // おともを 連れた ことば(いちばん 後ろの 番号)
 
   /* お手本。notValue = 例の 式を 計算した 値が、そのまま 答えには ならない 型。forms = 画面の 検査で 調べる「文の 中の 式」の 数(これより 多い) */
-  otehon: { notValue: ['hj-reciprocal'], forms: 200 },
+  otehon: { notValue: ['hj-reciprocal'], forms: 200, seed: { 'hj-common-mult': 99050 } },      // seed: 例が めったに 出ない 型。この 番号の 乱数で 例と 同じ 問題が 出る
 
   /* opening の ない コースの ムービー(5場面)の 検査に、この 大地から opening を とった ものを 使う(今は 使う コースが ないため) */
   plainMovie: true,
@@ -69,6 +69,19 @@ module.exports = {
       }
       kinds[id] = Object.keys(set).length; ok(kinds[id] >= 15, id + ': 種類が 15 以上(' + kinds[id] + ')');
     });
+    /* 公倍数を 見つける: 文の 4つの 数を、2つの 数で わる。両方で わり切れるのは 答えだけ。片方だけの 数が 1つずつ、どちらでも ない 数が 1つ */
+    { const seen = {}; for (let i = 0; i < 3000; i++) {
+      const q = M.buildQuestion(C, 'hj-common-mult', U.makeRng(i * 6271 + 17)), m = /^(\d+)、(\d+)、(\d+)、(\d+) の 中で、(\d) と (\d) の 公倍数は どれか。その 数を 答えよ。$/.exec(q.text); if (!ok(!!m, '公倍数の 文 ' + q.text)) break; seen[q.text] = 1;
+      const l = m.slice(1, 5).map(Number), a = +m[5], b = +m[6], k = l.map(n => (n % a ? 0 : 1) + (n % b ? 0 : 2)), at = k.indexOf(3);
+      ok(J(k.slice().sort()) === '[0,1,2,3]' && J(q.answers) === J([String(l[at])]) && l.every((n, j) => n <= 75 && (!j || n > l[j - 1])) && b % a !== 0, '公倍数は 1つだけ ' + q.text + ' ' + J(q.answers));
+      ok(q.explain[0] === l[at] + ' ÷ ' + a + ' = ' + l[at] / a + '、' + l[at] + ' ÷ ' + b + ' = ' + l[at] / b, '公倍数の 解説 ' + q.explain[0]);
+      ok(q.mistakes.length === 3 && q.mistakes.every(e => { const j = l.indexOf(+e.answers[0]), w = / が (\d) で(?:も)? わり切れるか/.exec(e.msg); return j >= 0 && j !== at && !!w && l[j] % +w[1] !== 0; }), '公倍数の まちがい: ひとことの 数では わり切れない ' + J(q.mistakes));
+    } kinds['hj-common-mult'] = Object.keys(seen).length; ok(kinds['hj-common-mult'] >= 15, '公倍数の 種類 ' + kinds['hj-common-mult']); }
+    /* 素因数分解から もとの 数: 答えを 小さい 素数から 順に わって いくと、画面の 式に もどる */
+    { const seen = {}, back = N => { const l = []; for (let p = 2; N > 1; p++) { let k = 0; while (N % p === 0) { N /= p; k++; } if (k) l.push(k > 1 ? p + '^' + k : String(p)); } return l.join(' × '); };
+      ok(back(18) === '2 × 3^2' && back(32) === '2^5', '素因数分解の 道具'); for (let i = 0; i < 3000; i++) { const q = M.buildQuestion(C, 'hj-factorize-back', U.makeRng(i * 6271 + 17)), v = +q.answers[0], e = q.explain[1].split(' = '); seen[q.expr] = 1;
+        ok(q.answers.length === 1 && v <= 90 && back(v) === q.expr && /\^/.test(q.expr), 'もとの 数 ' + q.expr + ' ' + J(q.answers)); ok(e[0].split(' × ').reduce((a, x) => a * +x, 1) === v && e[1].indexOf(v + ' なので、答えは ' + v) === 0, 'もとの 数の 解説 ' + J(q.explain)); }
+      kinds['hj-factorize-back'] = Object.keys(seen).length; ok(kinds['hj-factorize-back'] === 20, 'もとの 数は 20種類 ' + kinds['hj-factorize-back']); }
     /* 有理化(空欄に 入る 数)。分子が 1 の ときは「1√7」と 書かず、d だけを きく(2026-12-26 先生の 指示) */
     { const seen = {}; for (let i = 0; i < 2000; i++) { const q = M.buildQuestion(C, 'hj-sqrt-rat-blank', U.makeRng(i * 6271 + 17)), m = /^\{(\d)\/√(\d)\} = \{(c?)√(\d)\/d\}$/.exec(q.expr), all = J([q.text, q.expr, q.hint, q.explain, q.mistakes]); seen[q.expr] = 1; ok(!!m && m[2] === m[4] && (m[1] === '1') === !m[3] && J(q.answers) === J(m[3] ? [m[1], m[2]] : [m[2]]) && q.form === (m[3] ? 'c = □、d = □' : 'd = □') && !/(^|[^\d])1√/.test(all) && (m[3] || !/c/.test(q.text + q.expr + q.form)), '有理化の 空欄 ' + q.expr + ' ' + q.form + ' ' + J(q.answers)); } ok(Object.keys(seen).length === 28 && ['5', '6', '7'].every(b => seen['{1/√' + b + '} = {√' + b + '/d}']), '有理化の 空欄は 28種類(分子が 1 の ものは 3つ) ' + Object.keys(seen).length); }
 

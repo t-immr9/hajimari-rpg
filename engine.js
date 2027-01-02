@@ -1924,17 +1924,56 @@ const FIELDS = {
     return left.length ? left[Math.floor(rnd() * left.length)] : all;
   }
 };
-/* 戦闘の 次の 1問の 決め方(画面は battle)。b = 戦闘の ようす { phase, lastType, heavy, retry, out }、rnd は 0 以上 1 未満を 返す 関数 */
+/* 同じ 型ばかり 続かない ように する(2027-01 先生の 指示)。場所(ダンジョンの 階・草むら・修行)ごとに、出た 型と 回数を おぼえる。ボスと にがて特訓では 使わない。
+   先に 型を くじで 選び、その 型を 持つ 敵を 出す。選ぶ 順: 直前と ちがう 型 → 出た 回数が 少ない 型(まだ 出て いない 型は 0)→ 1問目に なった 回数が 少ない 型(2問目からは 多い 型。つぎの 戦いの 1問目に 取って おく)→ にがてな 型ほど 出やすい くじ。
+   K = { c: { 型の しるし: 出た 回数 }, f: { 型の しるし: 1問目に なった 回数 }, l: さいごに 出た 型の しるし }。ダンジョンの 階の 分は 記録 S.dun.kata[階] に 入り、ダンジョンを 出ると 消える。草むらと 修行の 分は ページを 開いて いる 間だけ。
+   E = 場所の 敵と 型の 組 [{ eid: 敵, n: 階, ref: 型, key: 型の しるし }] */
+const KATA = {
+  /* 入れ物 box の 名前 k の K。ない・こわれて いる ときは 空から */
+  of: function (box, k) {
+    const obj = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); }, own = Object.prototype.hasOwnProperty.call(box, k), K = own && obj(box[k]) ? box[k] : (box[k] = {});
+    if (!obj(K.c)) K.c = {}; if (!obj(K.f)) K.f = {}; if (typeof K.l !== 'string') K.l = ''; return K;
+  },
+  num: function (o, k) { const v = Object.prototype.hasOwnProperty.call(o, k) ? o[k] : 0; return typeof v === 'number' && v > 0 && isFinite(v) ? v : 0; },
+  /* foes: [{ eid, n, types: その 階だけの 型(なければ 敵の types)}]。ない 敵・ない 型は とばす */
+  list: function (course, foes) {
+    const out = [];
+    foes.forEach(function (f) { const E = course.enemies[f.eid]; if (E) (f.types || E.types || []).forEach(function (r) { if (course.types[typeId(r)]) out.push({ eid: f.eid, n: f.n, ref: r, key: HEAVY.key(r) }); }); });
+    return out;
+  },
+  /* refs の 中から 1つ。run: 重い 問題が 続いた 数、mae: 1問目 */
+  pick: function (course, K, refs, review, run, rnd, mae) {
+    const seen = {}; let l = HEAVY.list(course, refs, run).filter(function (r) { const k = HEAVY.key(r); return seen[k] ? false : (seen[k] = true); });
+    const yet = l.filter(function (r) { return HEAVY.key(r) !== K.l; }); if (yet.length) l = yet;
+    [[K.c, 1], [K.f, mae ? 1 : -1]].forEach(function (o) { const v = function (r) { return o[1] * KATA.num(o[0], HEAVY.key(r)); }, min = Math.min.apply(null, l.map(v)); l = l.filter(function (r) { return v(r) === min; }); });
+    return pickRef(course, l, review, null, 0, rnd());
+  },
+  /* つぎの 敵と 1問目の 型。{ eid, n, K, first: 1問目の 型, more: 同じ 階の 全部の 型(型が 1つの 敵の 2問目から)}。出せる 敵が いなければ null */
+  draw: function (course, K, E, review, rnd) {
+    if (!E.length) return null;
+    const first = KATA.pick(course, K, E.map(function (e) { return e.ref; }), review, 0, rnd, true), k = HEAVY.key(first), l = E.filter(function (e) { return e.key === k; }), e = l[Math.min(l.length - 1, Math.floor(rnd() * l.length))];
+    return { eid: e.eid, n: e.n, K: K, first: e.ref, more: E.filter(function (x) { return x.n === e.n; }).map(function (x) { return x.ref; }) };
+  },
+  /* 敵 E が この 戦いで 出せる 型。型が 1つだけの 敵は、同じ 階の ほかの 敵の 型も 使う */
+  refs: function (E, jun) { return jun && E.types.length === 1 ? E.types.concat(jun.more.filter(function (r) { return r !== E.types[0]; })) : E.types; },
+  /* 型が 画面に 出た(リベンジ問題も 数える)*/
+  shown: function (jun, ref) { const K = jun.K, k = HEAVY.key(ref); K.c[k] = KATA.num(K.c, k) + 1; if (!jun.kai) K.f[k] = KATA.num(K.f, k) + 1; K.l = k; jun.kai = (jun.kai || 0) + 1; }      // kai: この 戦いで 出た 問題の 数
+};
+/* 戦闘の 次の 1問の 決め方(画面は battle)。b = 戦闘の ようす { phase, lastType, heavy, retry, out, jun: 同じ 型ばかり 続かない しくみ(KATA.draw の もどり値。ない 戦いも ある)}、rnd は 0 以上 1 未満を 返す 関数 */
 const NEXTQ = {
   /* まちがえた 次の問題は、同じ型で 数字を 変えて もう一度 = リベンジ問題(b.retry。変身して 型の一覧が 変わったときは ふつうに 選ぶ)。
      前の 戦闘から 持ちこした ときは、敵の 型の 一覧に なくても 1問目に 出す。もどり値の q が null なら 問題を 作れなかった */
   make: function (course, E, b, review, last, rnd) {
-    const second = b.phase === 2 && !!E.phase2, tlist = second ? E.phase2.types : E.types;
+    const second = b.phase === 2 && !!E.phase2, jun = second ? null : b.jun, tlist = second ? E.phase2.types : KATA.refs(E, jun);
     /* 重い問題が 2問 続いた あとの リベンジ問題も 重い ときは、軽い問題を 1問 はさむ(hold = あとに まわした リベンジ)。その前に 戦闘が 終われば、いつもどおり 次の 戦闘に 持ちこす */
     const hold = b.retry && HEAVY.is(course, b.retry.ref) && HEAVY.list(course, tlist, b.heavy) !== tlist ? b.retry : null; if (hold) b.retry = null;
     const again = !!b.retry && (b.retry.carried || tlist.indexOf(b.retry.ref) >= 0);
     const seedFn = function () { return Math.floor(rnd() * 4294967296); };
-    const pick = function () { return pickRef(course, second ? tlist : FIELDS.list(course, E, tlist, b.out, b.heavy, rnd), review, b.lastType, b.heavy, rnd()); };
+    const pick = function () {
+      if (jun && !jun.kai && jun.first) return jun.first;      // この 戦いの 1問目: 敵を 決めた ときの 型
+      if (jun) return KATA.pick(course, jun.K, FIELDS.list(course, E, tlist, b.out, b.heavy, rnd), review, b.heavy, rnd);
+      return pickRef(course, second ? tlist : FIELDS.list(course, E, tlist, b.out, b.heavy, rnd), review, b.lastType, b.heavy, rnd());
+    };
     let picked = null, q = freshQuestion(course, tlist, function () { return (picked = again ? b.retry.ref : pick()); }, seedFn, last);
     for (let k = 0; again && q && k < 6 && REVENGE.sig(q) === b.retry.sig; k++) q = safeQuestion(course, tlist, b.retry.ref, seedFn) || q;      // 同じ数字は さける
     const same = q && typeId(picked) === q.type;
@@ -1944,7 +1983,7 @@ const NEXTQ = {
   },
   /* 問題が 画面に 出た: 重い問題の 続いた 数と、出た 分野を おぼえる(問題を 作れずに 別の 型に なった ときも、出た 型で 数える) */
   shown: function (course, E, b, n) {
-    b.heavy = HEAVY.is(course, n.ref) ? b.heavy + 1 : 0; b.lastType = n.q.type;
+    b.heavy = HEAVY.is(course, n.ref) ? b.heavy + 1 : 0; b.lastType = n.q.type; if (b.jun) KATA.shown(b.jun, n.ref);
     const f = b.phase === 2 && E.phase2 ? -1 : FIELDS.of(E, n.ref); if (f >= 0 && b.out.indexOf(f) < 0) b.out.push(f);
   }
 };
@@ -2438,7 +2477,7 @@ M.judgeAny = judgeAny; M.correctInput = correctInput; M.wrongInput = wrongInput;
 M.sol = { markup: solMarkup, contains: solContains, shapes: SHAPE_ORDER };
 M.draw = { geom: DRAW, svg: drawSVG, boxX: boxX, boxHit: boxHit, histPos: histPos, histHit: histHit, scPos: scPos, scHit: scHit, plotFig: plotFig, answerFig: answerFig, asFigChoice: asFigChoice, autoAlts: autoAlts, tableHTML: tableHTML, step: plotStep, histMax: histMax };
 M.path = { find: findPath }; M.MOVE_MS = MOVE_MS;
-M.rules = rules; M.JOBS = JOBS; M.buildQuestion = buildQuestion; M.bossIds = bossIds; M.cardMap = cardMap; M.qSig = qSig; M.freshQuestion = freshQuestion; M.revenge = REVENGE; M.otomo = OTOMO; M.trainFoes = trainFoes; M.heavy = HEAVY; M.pickRef = pickRef; M.fields = FIELDS; M.nextq = NEXTQ; M.allRefs = allRefs;
+M.rules = rules; M.JOBS = JOBS; M.buildQuestion = buildQuestion; M.bossIds = bossIds; M.cardMap = cardMap; M.qSig = qSig; M.freshQuestion = freshQuestion; M.revenge = REVENGE; M.otomo = OTOMO; M.trainFoes = trainFoes; M.heavy = HEAVY; M.pickRef = pickRef; M.fields = FIELDS; M.nextq = NEXTQ; M.kata = KATA; M.allRefs = allRefs;
 M.ENCOUNTER = ENCOUNTER; M.FOE_REWARD = FOE_REWARD; M.EXPLAIN_MIN_MS = EXPLAIN_MIN_MS;
 M.password = { encode: pwEncode, decode: pwDecode, alphabet: PW };
 M.courseToday = courseToday; M.visibleCourses = visibleCourses;
@@ -3387,6 +3426,7 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
         const d = course.dungeons[S.dun.id]; if (!d) throw new Error('ダンジョンがない: ' + S.dun.id);
         S.dun.floor = Math.max(0, Math.min(d.floors.length, S.dun.floor | 0)); S.dun.opened = S.dun.opened || {}; S.dun.seed = S.dun.seed | 0;
         if (!S.dun.met || typeof S.dun.met !== 'object') S.dun.met = {};          // 前の版の セーブには ない(出会った数 0 から)
+        if (!S.dun.kata || typeof S.dun.kata !== 'object' || Array.isArray(S.dun.kata)) S.dun.kata = {};      // 階ごとに 出た 型の 数(KATA)。前の版の セーブには ない
         cur = dungeonMap();
         const f = cur.floor, c = cur.cell(S.dun.x, S.dun.y);
         if (!c || c.solid || bfs(f.grid, { x: S.dun.x, y: S.dun.y })[f.start.y][f.start.x] < 0) { S.dun.x = f.start.x; S.dun.y = f.start.y; }
@@ -3454,14 +3494,16 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
       if (cell.k === 'warp') return run(async function () { await say('ひかりに つつまれ、外へ もどった。'); leaveDungeon(); });
       if (cell.k === 'hidden') return run(hiddenPassage);
       if (!cur.isBoss && foesLeft() > 0) encounter(cur.dun.floors[S.dun.floor].enemies, ENCOUNTER.dungeon, null, cur.dun.floors[S.dun.floor]);
-    } else if (cell.zone && course.zones[cell.zone]) encounter(course.zones[cell.zone].enemies, ENCOUNTER.field, course.zones[cell.zone].bg);
+    } else if (cell.zone && course.zones[cell.zone]) encounter(course.zones[cell.zone].enemies, ENCOUNTER.field, course.zones[cell.zone].bg, null, cell.zone);
   }
-  function encounter(list, range, bg, floor) {
+  const NARABI = {};      // 草むら(z:ゾーン)と 修行(d:ダンジョン)で 出た 型の 数。記録には 入れない
+  function encounter(list, range, bg, floor, zone) {
     if (--stepsLeft > 0) return;
     stepsLeft = randIn(range);
     if (S.dun) { S.dun.met = S.dun.met || {}; S.dun.met[S.dun.floor] = (S.dun.met[S.dun.floor] || 0) + 1; }      // にげても 1体と数える(1つの階で 戦うのは floorFoes 回まで)
-    const eid = list[Math.floor(Math.random() * list.length)];
-    run(function () { return battle(eid, null, { bg: bg, types: WHEN.floorTypes(floor, eid) }); });
+    const n = S.dun ? S.dun.floor : 0, K = S.dun ? KATA.of(S.dun.kata = S.dun.kata || {}, n) : KATA.of(NARABI, 'z:' + zone);
+    const jun = KATA.draw(course, K, KATA.list(course, list.map(function (e) { return { eid: e, n: n, types: WHEN.floorTypes(floor, e) }; })), S.review, Math.random), eid = jun ? jun.eid : list[Math.floor(Math.random() * list.length)];
+    run(function () { return battle(eid, null, { bg: bg, types: WHEN.floorTypes(floor, eid), jun: jun }); });
   }
   function runEvent(ev, x, y) {
     run(async function () {
@@ -3488,7 +3530,7 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
     const c = await choose(['はいる', '修行する', 'やめる'], { cols: 3, prompt: d.name + 'に 入りますか?\n(修行する:この ダンジョンの 敵と すぐに 1戦)' });
     if (c === 1) { await paperNote(id); return shugyo(id); }
     if (c !== 0) { showMsg(''); return; }
-    S.dun = { id: id, floor: 0, seed: Math.floor(Math.random() * 2147483647), opened: {}, met: {}, ret: ret, x: 0, y: 0 };
+    S.dun = { id: id, floor: 0, seed: Math.floor(Math.random() * 2147483647), opened: {}, met: {}, kata: {}, ret: ret, x: 0, y: 0 };
     await gotoFloor(0, 'start');
     await paperNote(id);
   }
@@ -3511,8 +3553,9 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
     const d = course.dungeons[id], fl = trainFoes(course, id), fs = d.floors.filter(function (f) { return f.enemies.some(function (e) { return course.enemies[e] && !course.enemies[e].boss; }); }), log = [];      // fs: fl と 同じ 並びの 階
     if (!fl.length) { await say('ここでは 修行できない。'); return log; }
     for (;;) {
-      const n = Math.floor(Math.random() * fl.length), list = fl[n], eid = list[Math.floor(Math.random() * list.length)];
-      const r = await battle(eid, null, { bg: themeOf(d).bg, types: WHEN.floorTypes(fs[n], eid) });
+      const jun = KATA.draw(course, KATA.of(NARABI, 'd:' + id), KATA.list(course, [].concat.apply([], fl.map(function (l, n) { return l.map(function (e) { return { eid: e, n: n, types: WHEN.floorTypes(fs[n], e) }; }); }))), S.review, Math.random);      // 修行は 全部の 階の 型から
+      const n = jun ? jun.n : Math.floor(Math.random() * fl.length), eid = jun ? jun.eid : fl[n][Math.floor(Math.random() * fl[n].length)];
+      const r = await battle(eid, null, { bg: themeOf(d).bg, types: WHEN.floorTypes(fs[n], eid), jun: jun });
       log.push({ eid: eid, result: r });
       if (r === 'lose') return log;
       if (await choose(['もう一度 修行する', 'やめる'], { cols: 2, prompt: d.name + 'の 前で もう一度 修行する?' }) !== 0) { showMsg(''); return log; }
@@ -3542,7 +3585,7 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
     const h = cur.dun.hidden, d = course.dungeons[h.to];
     await say('【' + d.name + '】\n' + d.unit + '\n目安レベル ' + d.level + '〜' + (d.extra ? '\n※ここから先は 考査範囲外(発展)。挑戦は自分で決めよう。' : ''));
     if (await choose(['すすむ', 'やめる'], { cols: 2, prompt: 'この先へ 進みますか?' }) !== 0) { showMsg(''); return; }
-    S.dun = { id: h.to, floor: 0, seed: Math.floor(Math.random() * 2147483647), opened: {}, met: {}, ret: S.dun.ret, x: 0, y: 0 };
+    S.dun = { id: h.to, floor: 0, seed: Math.floor(Math.random() * 2147483647), opened: {}, met: {}, kata: {}, ret: S.dun.ret, x: 0, y: 0 };
     await gotoFloor(0, 'start');
   }
   function unlockedList() {
@@ -4151,7 +4194,7 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
         el.setAttribute('data-k', k); el.setAttribute('data-s', s.k);
         if (s.k === 'think') body.innerHTML = fr('<div class="olab">考え方</div>' + D.think.map(function (l) { return '<div class="oth">' + OTEHON.html(l) + '</div>'; }).join(''), true);
         else {
-          body.innerHTML = fr('<div class="oq"><span class="olab">例</span><div class="oe' + (/[ぁ-ん一-龠]/.test(D.q) ? ' oqt' : '') + '">' + exprHTML(D.q) + '</div></div>' + (s.fig ? '<div class="ofig">' + figureSVG(s.fig) + '</div>' : '') +
+          body.innerHTML = fr('<div class="oq"><span class="olab">例</span><div class="oe' + (/[ぁ-ん一-龠]/.test(D.q) ? ' oqt' : /、/.test(D.q) && D.q.length > 20 && !pairOf(D.q) ? ' oql' : '') + '">' + exprHTML(D.q) + '</div></div>' + (s.fig ? '<div class="ofig">' + figureSVG(s.fig) + '</div>' : '') +
             '<div class="ol">' + (k > 1 ? '<div class="olab">解き方</div>' : '') + st.slice(2, k + 1).map(function (x, i) { return row(x, i + 2); }).join('') + '</div>', true);
           const l = body.querySelector('.ol'); l.scrollTop = l.scrollHeight;               // 新しい 行が いつも 見える ように
         }
@@ -4209,10 +4252,10 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
   function mateName() { return bt && bt.help ? course.enemies[bt.help.id].name : ''; }
   function hop() { if (bt) bt.hop = performance.now() + 700; }                    // おともが 小さく はねる
   async function battle(eid, Eo, opt) {
-    const E0 = Eo || course.enemies[eid], E = opt && opt.types ? Object.assign({}, E0, { types: opt.types, fields: undefined }) : E0, boss = !!E.boss;          // Eo: にがて特訓の まと など、コースにない 相手。opt.bg: 背景(修行は ダンジョンの 背景)。opt.types: その 階だけの 型(階の types)
+    const E0 = Eo || course.enemies[eid], E = opt && opt.types ? Object.assign({}, E0, { types: opt.types, fields: undefined }) : E0, boss = !!E.boss;          // Eo: にがて特訓の まと など、コースにない 相手。opt.bg: 背景(修行は ダンジョンの 背景)。opt.types: その 階だけの 型(階の types)。opt.jun: 同じ 型ばかり 続かない しくみ(ボスと にがて特訓では 使わない)
     bt = { E: E, name: E.name, hp: rules.enemyMaxHp(E), max: rules.enemyMaxHp(E), hints: (boss ? 2 : 1) + (job().hint || 0), turn: 0, phase: 1,
       spr: enemyCanvas(E), blink: 0, gone: false, bg: (opt && opt.bg) || cur.bg, lastType: null, rat: boss,      // rat: ボス戦では 有理化した形で 答えさせる
-      help: OTOMO.begin(course, S, E.training), heavy: 0, out: [], retry: REVENGE.begin(course, S, E.training), rights: 0, revenged: 0 };      // out: もう 出た 分野(FIELDS)、retry: 次に 出す リベンジ問題(はじめは 前の 戦闘からの 持ちこし)、revenged: リベンジ成功の 回数
+      jun: boss || E.training ? null : opt && opt.jun || null, help: OTOMO.begin(course, S, E.training), heavy: 0, out: [], retry: REVENGE.begin(course, S, E.training), rights: 0, revenged: 0 };      // out: もう 出た 分野(FIELDS)、retry: 次に 出す リベンジ問題(はじめは 前の 戦闘からの 持ちこし)、revenged: リベンジ成功の 回数
     S.stats.battles++;
     playBgm(null); sfx('encounter'); await fx('flash', 450);
     mode = 'battle'; setStage('battle'); enameUpdate(); playBgm(boss ? 'boss' : 'battle');
@@ -4932,7 +4975,7 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
       try {
         for (const id of Object.keys(course.dungeons).filter(function (d) { return !course.dungeons[d].extra; })) {
           const fl = trainFoes(course, id), foes = [].concat.apply([], fl), types = {};
-          foes.forEach(function (e) { course.enemies[e].types.forEach(function (r) { types[typeId(r)] = 1; }); });
+          course.dungeons[id].floors.forEach(function (f) { f.enemies.forEach(function (e) { (WHEN.floorTypes(f, e) || course.enemies[e].types).forEach(function (r) { types[typeId(r)] = 1; }); }); });      // 階の types(その 階だけの 型)も
           S.lv = Math.min(rules.levelCap(course, S.flags) - 3, Math.max.apply(null, foes.map(function (e) { return course.enemies[e].level; })) + 2);
           S.hp = maxHp(); S.xp = 0; S.dun = null; S.pos = Object.assign({}, course.start); loadMap();
           asked.length = 0; point = false; again = 0;
@@ -4951,6 +4994,28 @@ M.start = function (courseId, mount, opt) {      // opt.courses: index.html の 
       busy = false; autoAnswer = null;
       window.__shugyo = { done: true, res: res };
       ov('<div style="font-size:11px;line-height:1.6;font-weight:normal;word-break:break-all">修行の 検査<br>' + res.map(function (r) { return escH(JSON.stringify(r)); }).join('<br>') + '</div>');
+    }
+    else if (a[0] === 'toushi') {
+      /* 通しプレイの 検査(tests/narabi.js が window.__toushi を 読む)。debug=toushi:ダンジョンID。入口の「はいる」から、どの 階でも 敵が いなくなるまで 歩き、階段を のぼり、ボスに 勝つ まで。全問 正解 */
+      const d = course.dungeons[a[1]], out = { floors: [], err: [], done: false }; let last = null, list = null;
+      window.addEventListener('error', function (e) { out.err.push(e.message); }); window.addEventListener('unhandledrejection', function (e) { out.err.push(String(e.reason && e.reason.stack || e.reason)); });
+      (d.need || []).forEach(function (k) { S.flags[k] = 1; }); S.lv = Math.min(rules.levelCap(course, S.flags), course.enemies[d.boss].level + 2); S.hp = maxHp();
+      autoAnswer = function (q) { if (bt !== last) { last = bt; list = { name: bt.name, boss: !!bt.E.boss, types: [] }; out.floors[out.floors.length - 1].battles.push(list); } list.types.push(q.type); return { judge: judgeAny(q, correctInput(q)) }; };
+      setInterval(function () { if (modal && modal.A) modal.A(); }, 5);
+      const until = function (f, n) { return new Promise(function (res) { (function g() { if (mode === 'map' && !busy) updateMap(40); if (f() || --n <= 0) res(n > 0); else setTimeout(g, 1); })(); }); }, still = function () { return !busy && mode === 'map' && !route && !P.moving; };
+      const go = async function (x, y) { if (!await until(still, 60000)) throw new Error('動けない'); tapTile(x, y); await until(function () { return still(); }, 60000); await until(still, 60000); };
+      try {
+        busy = true; await enterDungeon(a[1], Object.assign({}, course.start)); busy = false;
+        for (let n = 0; n <= d.floors.length; n++) {
+          if (!S.dun || S.dun.floor !== n) throw new Error(n + '階に いない ' + JSON.stringify(S.dun));
+          out.floors.push({ n: n, battles: [], foes: 0, kata: null }); const o = out.floors[n], f = cur.floor;
+          if (cur.isBoss) { for (let k = 0; k < 20 && !S.flags['boss:' + d.boss]; k++) await go(f.boss.x, f.boss.y); await until(still, 60000); o.won = !!S.flags['boss:' + d.boss]; break; }
+          const free = []; for (let y = 0; y < cur.h; y++) for (let x = 0; x < cur.w; x++) { const c = cur.cell(x, y); if (c && !c.solid && !c.k && !c.event) free.push([x, y]); }
+          for (let k = 0; foesLeft() > 0 && k < 300; k++) { const p = free[Math.floor(Math.random() * free.length)]; await go(p[0], p[1]); }
+          o.foes = foesLeft(); o.kata = JSON.parse(JSON.stringify((S.dun.kata || {})[n] || null)); for (let k = 0; k < 20 && S.dun && S.dun.floor === n; k++) await go(f.exit.x, f.exit.y);      // 途中の 宝箱で 止まったら、もう一度 階段を 押す
+        }
+      } catch (e) { out.err.push(String(e.stack || e)); }
+      autoAnswer = null; out.done = true; window.__toushi = out;
     }
     else if (a[0] === 'revenge') {
       /* リベンジの 検査(tests/revenge.js が window.__revenge を 読む)。本物の 戦闘で、答えを 決めた 順(o = 正解・x = まちがい・f = にげる)に 進める。

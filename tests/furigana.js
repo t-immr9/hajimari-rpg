@@ -1,6 +1,6 @@
 /* ============================================================
  * ふりがな(コースの furigana: true と yomi.js): ブラウザでの 検査
- *   node tests/furigana.js                  … furigana: true の 全コース
+ *   node tests/furigana.js                  … furigana: true の 全コース(大地ごとに 分けて、1つずつ 続けて 動かす。1つ 7分まで)
  *   node tests/furigana.js hj-kazu          … 1つのコースだけ(数の浜 でなければ、下の 1 だけ)
  * 1. 生徒が 見る 画面を 2つの 大きさで 出し、ふりがなが 切れない・ほかの 字に 重ならない・読みの ない 漢字が ない・
  *    ふりがなの ある行と ない行の 高さが 同じ・ふりがなの 上を タップしても ボタンが 押せること。オフでは ふりがなが 1つも 出ない こと。
@@ -11,7 +11,7 @@
  * 読みの 表と 文の 検査(500問ずつ)は tests/check.js。Chrome(または Edge)を 画面なしで 動かす。見つからないときは「とばす」。
  * ============================================================ */
 'use strict';
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const M = require('../engine.js'), H = require('./movie.js'), J = JSON.stringify;      // movie.js が コースを 読む(ID を 書けば その 大地だけ)
 const CID = 'hj-kazu', KEY = M.furigana.KEY;
 /* 画面の 検査で 開く 所。tests/courses/<コースID>.js の screens に 書いて なければ コースから 決める(ボスは その ダンジョンの ボス、ムービーは 場面ごとの まん中) */
@@ -179,5 +179,16 @@ async function main() {
   return fails;
 }
 
-if (require.main === module) main().then(function (f) { process.exit(f ? 1 : 0); });
+/* 大地ごとに この ファイルを 別に 動かす(1つずつ。1つが 長く ならない ように)。調べる ことは まとめて 動かす ときと 同じ:
+   画面は 大地ごと、ふつうの 画面(realJob)は 数の浜の 分で 動く。もどり値は 失敗した 大地 */
+main.each = function (ids) {
+  return ids.filter(function (id) {
+    const t0 = Date.now(), r = spawnSync(process.execPath, [__filename, id], { stdio: 'inherit', timeout: 1800000 });
+    console.log('  (ふりがな ' + id + ': ' + ((Date.now() - t0) / 60000).toFixed(1) + '分)');
+    return r.status !== 0;
+  });
+};
+main.ids = function () { return Object.keys(M.courses).filter(function (id) { return M.courses[id].furigana || id === CID; }); };
+
+if (require.main === module) { if (process.argv[2]) main().then(function (f) { process.exit(f ? 1 : 0); }); else process.exit(main.each(main.ids()).length ? 1 : 0); }
 module.exports = main;

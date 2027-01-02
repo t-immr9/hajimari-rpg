@@ -76,7 +76,7 @@ function line(id, D, s) {
     return R.length === 2 && got.every((g, i) => g.length === 121 || (/x.*x/.test(P[i]) ? J(g) === J(R) : g.length === 1 && R.indexOf(g[0]) >= 0));
   }
   if (id === 'hj-quad-sqrt') { const N = +/^x\^2 = (\d+)$/.exec(eq)[1], l = s.e.split(' = '); return l[0] !== 'x' ? undefined : l.length > 1 && l.slice(1).every(t => t[0] === '±' && same(Math.pow(calc(t.slice(1)), 2), N)); }
-  if (/^hj-quad-(coef|disc|formula)$/.test(id)) {
+  if (/^hj-quad-(coef|disc|formula|form)$/.test(id)) {
     const E = abc(eq.split('、')[0]); if (/^[abc] = /.test(s.e)) return P.every(p => { const m = /^([abc]) = (-?\d+)$/.exec(p); return !!m && E[m[1]] === +m[2]; }) && (!s.head || P.length === 3);
     if (/^x = /.test(s.e)) return solves(E, s.e.slice(4));
     if (id === 'hj-quad-disc' && s.head) return same(calc(s.e.split(' = ')[0]), E.b * E.b - 4 * E.a * E.c) && same(calc(s.e.split(' = ')[1]), calc(s.e.split(' = ')[0]));
@@ -91,8 +91,8 @@ function env(id, D, s) {
   const head = s && s.head ? s.head.replace(/ なら$/, '') : '', eq = / = /.test(head) ? head : D.q.split(' → ')[0], at = /^x = (-?\d+) の とき/.exec(D.q);
   if (at) return { x: +at[1] };
   if (id === 'hj-sys-word') return word(D.q);
-  if (/^hj-quad-(zero|sqrt|common|factor)$/.test(id)) return {};      // x の ある 行は line が 見る
-  if (/^hj-quad-(coef|disc|formula)$/.test(id)) return abc(eq.split('、')[0]);
+  if (/^hj-quad-(zero|sqrt|common|factor|split)$/.test(id)) return {};      // x の ある 行は line が 見る
+  if (/^hj-quad-(coef|disc|formula|form)$/.test(id)) return abc(eq.split('、')[0]);
   if (id === 'hj-formula-solve') return values('S = {1/2}ah', 0);
   if (/^hj-sys-/.test(id)) return solve2(eq.replace(/ を \d倍$/, '').split('、'));      // 連立方程式: 2つの 式の 両方に 合う x と y。式が 1つなら 合う 1組
   if (!/ = /.test(eq) || /[abk]/.test(eq)) return { x: 7 };
@@ -103,9 +103,9 @@ module.exports = {
   /* 問題の 重さ。one = 1手の 型(草原・森と 洞窟と 塔の 1階と 2階)、many = 2〜3手の 型(ボス)、last = さいごの ボスだけに まぜる 軽い 型、lastBoss = さいごの ボス、
      level = 場所ごとの 型の level(草原 / ダンジョンの 1階・2階…・ボス)、review = 草原の 型を もう一度 出す、もやの大蔵の 敵 */
   weight: {
-    one: ['hj-letter-expr', 'hj-letter-eval', 'hj-letter-collect', 'hj-letter-dist', 'hj-mono-mul', 'hj-mono-pow', 'hj-mono-div', 'hj-minus-paren', 'hj-eq-add', 'hj-eq-mul', 'hj-eq-frac1', 'hj-eq-move', 'hj-formula-y',
-      'hj-sys-add', 'hj-sys-scale', 'hj-sys-subst', 'hj-sys-back', 'hj-expand-mid', 'hj-expand-sq', 'hj-expand-diff', 'hj-factor-pair', 'hj-factor-common',
-      'hj-quad-zero', 'hj-quad-sqrt', 'hj-quad-common', 'hj-quad-coef'],
+    one: ['hj-letter-expr', 'hj-letter-eval', 'hj-letter-collect', 'hj-letter-dist', 'hj-mono-mul', 'hj-mono-pow', 'hj-mono-div', 'hj-minus-paren', 'hj-eq-add', 'hj-eq-mul', 'hj-eq-frac1', 'hj-eq-move', 'hj-formula-y', 'hj-eq-move-pick',
+      'hj-sys-add', 'hj-sys-which', 'hj-sys-scale', 'hj-sys-subst', 'hj-sys-back', 'hj-sys-check', 'hj-expand-mid', 'hj-expand-sq', 'hj-expand-blank', 'hj-expand-diff', 'hj-factor-pair', 'hj-factor-common',
+      'hj-quad-zero', 'hj-quad-sqrt', 'hj-quad-common', 'hj-quad-coef', 'hj-quad-form', 'hj-quad-split'],
     many: ['hj-eq-full', 'hj-eq-frac2', 'hj-sys-addsub', 'hj-sys-scaled', 'hj-sys-subst-full', 'hj-factor-tri', 'hj-expand-simplify', 'hj-quad-disc', 'hj-quad-factor', 'hj-quad-formula', 'hj-formula-solve', 'hj-sys-word'],
     last: ['hj-eq-move', 'hj-factor-pair'], lastBoss: 'mojibakeru', review: ['moya_hachi'],
     level: { moji: [0], shisuu: [0], ikou: [1, 2, 3], renritsu: [1, 2, 3], tenkai: [1, 2, 3], futatsu: [1, 2, 3], ookura: [2, 2, 2, 4] }
@@ -134,7 +134,9 @@ module.exports = {
   otehon: {
     calc: function (s, e) { const m = /^[hkpqxy] = (-?\d+)$/.exec(s), t = s.replace(/^(?:x = )?±(?=[\d√])/, '').replace(/^(\d+) (?:こ|枚|にん|台)$/, '$1'); if (m) return +m[1]; try { return calc(t, e || Object.assign({ x: 7 }, values('S = {1/2}ah', 0))); } catch (err) { return null; } },
     line: line,
-    across: ['hj-quad-zero', 'hj-quad-coef', 'hj-quad-factor'],      // 答えが いくつかの 行に 分かれて 出る 型
+    /* 選ぶ 型の 正解を 式から 出す(tests/otehon.js)。足した 式・ひいた 式の 左で、その 文字を 変えても 値が 変わらない もの */
+    pick: { 'hj-sys-which': function (expr, texts) { const E = expr.split('、').map(function (e) { return e.split(' = ')[0]; }), ok = texts.filter(function (t) { const m = /^(足す|ひく)と ([xy]) が 消える$/.exec(t), at = function (z) { const e = { x: 3, y: 5 }; e[m[2]] = z; return calc(E[0], e) + (m[1] === '足す' ? 1 : -1) * calc(E[1], e); }; return at(2) === at(11) && at(2) === at(-4); }); return ok.length === 1 ? ok[0] : null; } },
+    across: ['hj-quad-zero', 'hj-quad-coef', 'hj-quad-factor', 'hj-quad-split'],      // 答えが いくつかの 行に 分かれて 出る 型
     env: env,
     textToo: ['hj-letter-eval', 'hj-sys-scale', 'hj-sys-subst', 'hj-sys-back'],      // 式が 同じでも、文の 中の 数(x の 値、何倍か)が ちがえば べつの 問題
     seed: { 'hj-eq-full': 8338, 'hj-sys-add': 18059, 'hj-sys-scaled': 32786, 'hj-sys-word': 30802 },                    // 例が めったに 出ない 型。この 番号の 乱数で 例と 同じ 問題が 出る
@@ -184,12 +186,25 @@ module.exports = {
     /* 1x、-1x、0x、x^1、x^0、1√ を 出さない(11x や 10x、11√2 は よい)。公式の 文字(a、h、π など)でも 同じ */
     const NG = /(^|[^\d.])[01][a-zA-Zπ√]|[a-zA-Z]\^(\{[01]\}|[01](?!\d))/;
     ok(['1x', '-1x + 3', '0x', 'x^1', 'x^{0}', '3x^1 + 2', '2(1x)', '1√3', '±1√{13}', '1ah'].every(t => NG.test(t)) && ['11x', '10x + 1', '-21x', 'x^{12}', 'x^2', '{x/1}', '1 と x', '11√2', '10√3', '{1/2}ah'].every(t => !NG.test(t)), '1x などを さがす 式');
-    const v2 = q => q.answers.length === 2 && q.answers[0] !== q.answers[1];
-    const fill = q => { let i = 0; return q.form.replace(/□/g, () => q.answers[i++]); };
+    const v2 = q => !!q.answers && q.answers.length === 2 && q.answers[0] !== q.answers[1];
+    const fill = q => { let i = 0; return (q.form || '').replace(/□/g, () => q.answers[i++]); };
+    /* 選ぶ 型: 4つの 中で、正しいのは「正解」の 1つだけ。画面の 文字だけから 見る */
+    const PICK = {
+      'hj-eq-move-pick': q => {      // 動かした あとも、左と 右の 差は どの x でも 同じ。もとの 式の 解も 同じ
+        const gap = t => X4.map(x => { const p = t.split(' = '); return calc(p[0], { x: x }) - calc(p[1], { x: x }); }), x0 = solve(q.expr, 'x');
+        return q.choices.every(c => { const p = c.text.split(' = '); return /^\d+x [-+] \d+x$/.test(p[0]) && /^-?\d+ [-+] \d+$/.test(p[1]) && (J(gap(c.text)) === J(gap(q.expr))) === !!c.ok && (calc(p[0], { x: x0 }) === calc(p[1], { x: x0 })) === !!c.ok; });
+      },
+      'hj-sys-which': q => {      // 足した 式、ひいた 式の 左で、その 文字だけを 変えても 値が 変わらない
+        const E = q.expr.split('、').map(e => e.split(' = ')), at = (o, e) => calc(E[0][0], e) + o * calc(E[1][0], e); solve2(q.expr.split('、'), true);
+        return q.choices.every(c => { const m = /^(足す|ひく)と ([xy]) が 消える$/.exec(c.text), o = m[1] === '足す' ? 1 : -1; return [[3, 5], [-2, 7]].every(z => at(o, { x: z[0], y: z[1] }) === at(o, Object.assign({ x: z[0], y: z[1] }, { [m[2]]: 11 }))) === !!c.ok; });
+      },
+      'hj-sys-check': q => { const E = q.expr.split('、'), s = solve2(E, true), n = { both: 0, first: 0, second: 0 }; return q.choices.every(c => { const m = /^x = (\d)、y = (\d)$/.exec(c.text), w = E.map(e => { const p = e.split(' = '); return calc(p[0], { x: +m[1], y: +m[2] }) === +p[1]; }); if (w[0] && w[1]) n.both++; else if (w[0]) n.first++; else if (w[1]) n.second++; return (w[0] && w[1]) === !!c.ok && (!c.ok || s.x === +m[1] && s.y === +m[2]); }) && n.both === 1 && n.first >= 1 && n.second >= 1; }
+    };
 
     const X3 = [2, 3, -5], X4 = [0, 1, -3, 7], XY = [[2, 5], [-3, 4], [6, -7]], kinds = {}, near = {}; let sums = 0;
     /* 答えを、画面の 文字だけから 確かめる。もどり値は 合って いるか */
     const right = function (id, q) {
+      if (PICK[id]) return q.choices.length === 4 && new Set(q.choices.map(c => c.text)).size === 4 && q.choices.filter(c => c.ok).length === 1 && PICK[id](q);
       const v = q.answers.map(Number), p = (q.expr || '').split(' = '), at = x => ({ x: x });
       switch (id) {      // 答えが 整数で ない 型
         case 'hj-quad-sqrt': { const m = /^x\^2 = (\d+)$/.exec(q.expr), x = calc(q.answers[0]); return !!m && q.form === 'x = ±□' && x > 0 && same(x * x, +m[1]); }
@@ -228,6 +243,9 @@ module.exports = {
         case 'hj-quad-zero': case 'hj-quad-factor': return q.form === 'x = □、□' && J(roots(q.expr)) === J(v.slice().sort((a, b) => a - b));      // もとの 式に 合う 数は この 2つだけ
         case 'hj-quad-common': return /x = 0 と もう 1つ/.test(q.text) && J(roots(q.expr)) === J([0, v[0]].sort((a, b) => a - b));
         case 'hj-quad-coef': return q.form === 'a = □、b = □、c = □' && J(Object.values(abc(q.expr))) === J(v);
+        case 'hj-expand-blank': return p.length === 2 && X4.every(x => calc(p[0], { x: x, a: v[0] }) === calc(p[1], at(x))) && X4.some(x => calc(p[0], { x: x, a: -v[0] }) !== calc(p[1], at(x)));
+        case 'hj-quad-form': { const E = q.expr.split('、'), e = abc(E[0]), m = /^x = \{p ± √\{(\d+)\}\/q\}$/.exec(E[1]); return !!m && q.form === 'p = □、q = □' && v[1] === 2 * e.a && [2, 3, 5, 7, 11].every(k => +m[1] % (k * k)) && solves(e, '{' + v[0] + ' ± √{' + m[1] + '}/' + v[1] + '}'); }
+        case 'hj-quad-split': return q.form === 'x = □、□' && v[0] !== v[1] && J(both(q.expr.slice(4))) === J(v);
         case 'hj-quad-disc': { const E = abc(q.expr); return E.b * E.b - 4 * E.a * E.c === v[0]; }
         case 'hj-quad-formula': {      // 画面の「{p ± √q/2}」に 答えを 入れた 2つの 数が、もとの 式に 合う。√の 中は もう 簡単に できない
           const E = q.expr.split('、'), t = M.util.pairOf(q.expr), n = /^x = \{p ± √q\/(\d+)\}$/.exec(E[1]); return !!t && !t.sys && !!n && +n[1] === 2 * abc(E[0]).a && v[1] > 1 && [2, 3, 5, 7, 11].every(k => v[1] % (k * k)) && solves(abc(E[0]), '{' + v[0] + ' ± √{' + v[1] + '}/' + n[1] + '}');
@@ -241,9 +259,9 @@ module.exports = {
       for (let i = 0; i < 3000 && T.fails() - stop < 5; i++) {
         const q = M.buildQuestion(C, id, U.makeRng(i * 6271 + 17)), tag = id + ' #' + i + '「' + (q.expr || q.text) + '」'; set[M.qSig(q)] = 1;
         ok(T.tryDo(tag + ' の 計算', () => right(id, q)) === true, tag + ': 答え ' + J(q.answers) + ' が 別の 計算と 合わない');
-        const texts = [q.text, q.expr || '', fill(q), q.hint].concat(q.explain, q.mistakes.map(m => m.msg)); texts.forEach(t => ok(!NG.test(t), tag + ': 1x、0x、x^1 などが 出る「' + t + '」'));
+        const texts = [q.text, q.expr || '', fill(q), q.hint].concat(q.explain, (q.mistakes || []).map(m => m.msg), (q.choices || []).map(c => c.text), (q.choices || []).map(c => c.msg || '')); texts.forEach(t => ok(!NG.test(t), tag + ': 1x、0x、x^1 などが 出る「' + t + '」'));
         /* 2つの 答えの 順番: 因数分解と 2数と、2次方程式の 2つの 答えは 入れかえても 正解。ほかの 型は 正解に しない */
-        if (v2(q)) { const r = M.judgeAny(q, [q.answers[1], q.answers[0]]).result; ok(/^hj-(factor-(pair|tri)|quad-(zero|factor))$/.test(id) ? r === 'correct' && M.judgeAny(q, q.answers).result === 'correct' && M.judgeAny(q, [q.answers[0], q.answers[0]]).result !== 'correct' : r !== 'correct', tag + ': 答えを 入れかえると ' + r); }
+        if (v2(q)) { const r = M.judgeAny(q, [q.answers[1], q.answers[0]]).result; ok(/^hj-(factor-(pair|tri)|quad-(zero|factor|split))$/.test(id) ? r === 'correct' && M.judgeAny(q, q.answers).result === 'correct' && M.judgeAny(q, [q.answers[0], q.answers[0]]).result !== 'correct' : r !== 'correct', tag + ': 答えを 入れかえると ' + r); }
         /* 連立方程式の ボスの 型: 解説に 出る 式は、どれも 答えの x と y で 成り立つ */
         if (W.many.indexOf(id) >= 0 && /^hj-sys-/.test(id)) { const xy = id === 'hj-sys-word' ? word(q.text) : { x: +q.answers[0], y: +q.answers[1] }; let n = 0; q.explain.join('。').split(/[、。]|[^-+×÷=xy()\d ]+/).forEach(t => { const s = t.trim().split(' = '); if (s.length < 2) return; n++; const w = s.map(u => T.tryDo(tag + ' の 解説', () => calc(u, xy))); ok(w.every(u => u === w[0]), tag + ': 解説の 式「' + t + '」'); }); ok(n >= (id === 'hj-sys-word' ? 4 : 5), tag + ': 解説の 式の 数 ' + n); }
         /* 2次方程式と 公式の 型: 解説に 出る 式も、画面の もとの 式と 合う */
@@ -254,7 +272,9 @@ module.exports = {
           const N = /= (\d+)$/.exec(q.expr)[1], a = q.answers[0]; ok(q.keys.indexOf('√') >= 0, tag + ': √の キー'); if (a !== '√' + N) [false, true].forEach(r => ok(M.judgeAny(q, ['√' + N], r).result === 'unsimplified', tag + ': √' + N + ' は 入れ直し')); near[a === '√' + N ? 'そのまま' : /√/.test(a) ? '外に 出す' : '整数'] = 1;
         }
         if (id === 'hj-formula-solve') ok(q.keys.indexOf('分数') >= 0, tag + ': 分数の キー');
-        if (/^a = □|^□x/.test(q.form) && id !== 'hj-quad-coef') ok(Math.abs(+q.answers[0]) >= 2, tag + ': x の 前の 数の 答えが 0、1、-1 ' + J(q.answers)); if (/^hj-mono-/.test(id) && /k = □/.test(q.form)) ok(+q.answers[1] >= 2, tag + ': 指数の 答えは 2 以上 ' + J(q.answers));
+        /* 足した 型の 解説の 式も 正しい(± を 分けた 式、a や x の ある 式) */
+        if (/^hj-(quad-split|expand-blank)$/.test(id)) { let n = 0; const e = { a: +q.answers[0], x: NaN }; q.explain.forEach(t => t.split(/[ぁ-んァ-ヶ一-龠、。]+/).forEach(f => { const g = f.trim().split(' = '); if (g.length < 2 || g[0] === 'x') return; n++; const w = g.map(u => T.tryDo(tag + ' の 解説', () => calc(u, e))); ok(w.every(u => same(u, w[0])), tag + ': 解説の 式「' + f + '」'); })); ok(n >= 2, tag + ': 解説の 式の 数 ' + n); }
+        if (/^a = □|^□x/.test(q.form) && !/^hj-(quad-coef|expand-blank)$/.test(id)) ok(Math.abs(+q.answers[0]) >= 2, tag + ': x の 前の 数の 答えが 0、1、-1 ' + J(q.answers)); if (/^hj-mono-/.test(id) && /k = □/.test(q.form)) ok(+q.answers[1] >= 2, tag + ': 指数の 答えは 2 以上 ' + J(q.answers));
         /* 解説の 中の 数だけの 式(「-12 ÷ 3 = -4」)も 正しい */
         q.explain.forEach(t => (t.match(/[-+×÷=()\d^ ]+|[^-+×÷=()\d^ ]+/g) || []).forEach(function (f, k, l) { const g = f.trim().split(' = '); if (g.length < 2 || /[a-z{}]$/.test(l[k - 1] || '') || /^[a-z{}]/.test(l[k + 1] || '')) return; sums++; const w = g.map(u => T.tryDo(tag + ' の 解説', () => calc(u))); ok(w.every(u => u === w[0]), tag + ': 解説の 式「' + f + '」'); }));
       }
@@ -294,7 +314,14 @@ module.exports = {
     const cells = r => r.map(t => t || '_').join('|'), say2 = f => f.type === 'line' ? '点 ' + f.pts.map(p => p.join(' ')).join('、') + (f.arms ? ' 矢印' : '') : f.type === 'area' ? 'たて ' + cells(f.side) + (f.sideBox ? '囲み' : '') + ' よこ ' + cells(f.top) + (f.head ? '囲み 上 ' + f.head : '') + ' 中 ' + f.cells.map(cells).join(' / ') + (f.label ? ' 横 ' + [].concat(f.label).join('、') : '')
       : (f.head ? '(' + f.head.join('|') + ') ' : '') + (f.side ? '左 ' + f.side.join('|') + ' ' : '') + (f.list ? '左 ' + f.list.join('、') + ' ' : '') + f.rows.map(cells).join(' / ') + (f.sep ? ' 間 ' + f.sep.map(q => q.join(',')).join(' ') : '') + (f.box ? ' 囲み ' + f.box.join(' ') : '') + (f.down ? ' 下へ ' + f.down.map(q => q.join(',')).join(' ') : '') + (f.go ? ' 右へ ' + f.go.map(q => q.join(',')).join(' ') : '') + (f.cap ? ' 下 ' + f.cap + (f.drop ? ' 矢印' + f.drop.map(q => q[0]).join('') : '') : '');
     const pan = p => (p.x || 0) + '-' + (p.n || 0) + (p.cut ? '×' + p.cut.join('-') : '') + (p.group ? '組' + p.group : '') + (p.label ? '「' + p.label + '」' : ''), say = (f, sid) => !f ? 'なし' : /^hj-quad-|^hj-formula-solve|^hj-sys-word/.test(sid) ? say2(f) : f.type === 'line' ? f.from + ' → ' + f.go.map(g => g[2] + ' → ' + g[1]).join(' ') + ' ' + f.label : f.type === 'scale' ? pan(f.left) + ' ' + pan(f.right) : f.type === 'xtiles' ? f.rows.map(r => r.join('-')).join('/') + (f.box ? '囲み' + f.box : '') + ' ' + f.label + (f.under ? ' ' + f.under : '') : f.type === 'area' ? 'たて ' + f.side.join('|') + ' よこ ' + f.top.join('|') + ' 中 ' + f.cells.map(r => r.join('|')).join(' / ') + (f.x ? ' ×' : '') + (f.box ? ' 囲み' : '') + (f.head ? ' 上 ' + f.head : '') + (f.label ? ' → ' + [].concat(f.label).join(' ') : '') : f.type === 'bars' ? f.bars[0].g.join('/') + (f.bars[0].boxes ? '囲み' : '') + (f.bars[0].label ? ' ' + [].concat(f.bars[0].label).join(' ') : '') + (more(sid) ? ' 下 ' + f.bars[0].under.map(u => u[1]).join('') + (f.bars[0].over && f.bars[0].over.length ? ' 上 ' + f.bars[0].over[0][1] : '') + (f.bars[0].x ? ' ×' + f.bars[0].x : '') : '') : f.rows.map(r => r.join('|')).join(' / ') + (f.join ? ' 線' : '') + (f.x && more(sid) ? ' ×' + f.x.join(' ') : '') + (f.foot && f.foot.length && more(sid) ? ' 下 ' + f.foot.map(q => q[2]).join('、') : '') + (f.label ? ' → ' + [].concat(f.label).join(' ') : '');
+    const NEW = /^hj-(eq-move-pick|sys-which|sys-check|expand-blank|quad-form|quad-split)$/, say3 = f => !f ? 'なし' : say2(f) + (f.type === 'area' && f.box ? ' 囲み ' + f.box.join(' ') : '') + (f.x ? ' × ' + f.x.join(' ') : '') + (f.foot ? ' 下 ' + f.foot.map(q => q.join(',')).join(' ') : '') + (f.fill ? ' 黄 ' + Object.keys(f.fill).join(' ') : '');      // 2027-01-02 に 足した 型は、印も 全部 くらべる
     const FIGS = {
+      'hj-eq-move-pick': ['なし', 'なし', 'なし', 'なし'],
+      'hj-sys-which': ['3x|+2y|16 / x|+2y|8', '3x|+2y|16 / x|+2y|8 囲み 0,1,1,1', '3x|+2y|16 / x|+2y|8 × 0,1 1,1', '3x|+2y|16 / x|+2y|8 × 0,1 1,1 下 0,0,2x 2,2,8'],
+      'hj-sys-check': ['(x + 2y|x - y) 左 x = 5、y = 1|x = 3、y = 2 _|_ / _|_', '(x + 2y|x - y) 左 x = 5、y = 1|x = 3、y = 2 7|_ / _|_', '(x + 2y|x - y) 左 x = 5、y = 1|x = 3、y = 2 7|4 / _|_ × 0,1', '(x + 2y|x - y) 左 x = 5、y = 1|x = 3、y = 2 7|4 / 7|_ × 0,1', '(x + 2y|x - y) 左 x = 5、y = 1|x = 3、y = 2 7|4 / 7|1 囲み 1,0,1,1 × 0,1'],
+      'hj-expand-blank': ['たて x|3 よこ x|a 中 x^2|_ / 3x|15', 'たて x|3 よこ x|5 中 x^2|5x / 3x|15 囲み 1,1 黄 1,1', 'たて x|3 よこ x|5 中 x^2|5x / 3x|15 囲み 0,1 1,0'],
+      'hj-quad-form': ['(a|b|c) x^2|+5x|+3 / _|_|_', '(a|b|c) x^2|+5x|+3 / 1|5|3', '(a|b|c) x^2|+5x|+3 / 1|5|3', '(a|b|c) x^2|+5x|+3 / 1|5|3', '(a|b|c) x^2|+5x|+3 / 1|5|3'],
+      'hj-quad-split': ['なし', 'なし', 'なし'],
       'hj-letter-dist': ['3-4 3x + 4', '3-4/3-4 2(3x + 4)', '3-4/3-4囲みx 2(3x + 4) 6x', '3-4/3-4囲み1 2(3x + 4) 8', '3-4/3-4囲み1 6x + 8 8'],
       'hj-eq-add': ['1-3 0-7', '1-3 0-7', '1-3×0-3 0-7×0-3', '1-0 0-4'],
       'hj-eq-mul': ['3-0 0-12', '3-0 0-12', '3-0組3 0-12組3', '1-0 0-4'],
@@ -333,9 +360,9 @@ module.exports = {
       'hj-quad-formula': ['-b|b^2 - 4ac|2a / _|_|_', '左 a = 1、b = 3、c = 1 -b|b^2 - 4ac|2a / _|_|_', '左 a = 1、b = 3、c = 1 -b|b^2 - 4ac|2a / _|5|_', '左 a = 1、b = 3、c = 1 -b|b^2 - 4ac|2a / -3|5|_', '左 a = 1、b = 3、c = 1 -b|b^2 - 4ac|2a / -3|5|2', '左 a = 1、b = 3、c = 1 -b|b^2 - 4ac|2a / -3|5|2 下 x = {-3 ± √5/2} 矢印012'],
       'hj-formula-solve': ['左 ひだり|みぎ S|_|_ / {1/2}ah|_|_', '左 ひだり|みぎ S|_|_ / {1/2}ah|_|_ 右へ 0,0,× 2 1,0,× 2', '左 ひだり|みぎ S|2S|_ / {1/2}ah|ah|_ 右へ 0,0,× 2 1,0,× 2', '左 ひだり|みぎ S|2S|{2S/a} / {1/2}ah|ah|h 右へ 0,0,× 2 1,0,× 2 0,1,÷ a 1,1,÷ a', '左 ひだり|みぎ S|2S|{2S/a} / {1/2}ah|ah|h 囲み 0,2,0,2 1,2,1,2 右へ 0,0,× 2 1,0,× 2 0,1,÷ a 1,1,÷ a'],
       'hj-sys-word': ['(みかん|りんご|あわせて) 左 こすう|だいきん _|_|_ / _|_|_', '(みかん|りんご|あわせて) 左 こすう|だいきん x|y|10 / _|_|_', '(みかん|りんご|あわせて) 左 こすう|だいきん x|y|10 / 50x|80y|620', '(みかん|りんご|あわせて) 左 こすう|だいきん x|y|10 / 50x|80y|620', '(みかん|りんご|あわせて) 左 こすう|だいきん 6|4|10 / 50x|80y|620', '(みかん|りんご|あわせて) 左 こすう|だいきん 6|4|10 / 300|320|620'] };
-    ok(J(Object.keys(FIGS).sort()) === J(Object.keys(C.otehon).sort()), '図の案: 38個 全部');
-    Object.keys(FIGS).forEach(function (id) { const got = O.stages(C.otehon[id], true).filter(s => !s.head && (s.k === 'q' || s.k === 'step')).map(s => say(s.fig, id)); ok(J(got) === J(FIGS[id]), 'お手本 ' + id + ' の 図 ' + J(got)); });
-    ok(Object.keys(C.otehon).every(id => { const f = C.otehon[id].after.map(s => say(s.fig, id)); return J(f) === J((({ 'hj-letter-collect': ['3 → -5 → -2 -2x', 'bbbbby 6x'], 'hj-mono-mul': ['byy x^3', 'なし'], 'hj-minus-paren': ['3x|+4 / -3x|-4 → -3x - 4', 'なし'], 'hj-quad-sqrt': ['点 3 3、-3 -3 矢印', 'なし'], 'hj-quad-coef': ['(a|b|c) x^2|+4x|-3 / 1|4|-3', '(a|b|c) 2x^2|-7x|_ / 2|-7|0'] })[id] || ['なし', 'なし']).slice(0, f.length)) && f.length >= 1; }), 'お手本: 答えの あとの 行の 図');
+    ok(J(Object.keys(FIGS).sort()) === J(Object.keys(C.otehon).sort()), '図の案: 44個 全部');
+    Object.keys(FIGS).forEach(function (id) { const got = O.stages(C.otehon[id], true).filter(s => !s.head && (s.k === 'q' || s.k === 'step')).map(s => NEW.test(id) ? say3(s.fig) : say(s.fig, id)); ok(J(got) === J(FIGS[id]), 'お手本 ' + id + ' の 図 ' + J(got)); });
+    ok(Object.keys(C.otehon).every(id => { const f = (C.otehon[id].after || []).map(s => say(s.fig, id)); return J(f) === J((({ 'hj-letter-collect': ['3 → -5 → -2 -2x', 'bbbbby 6x'], 'hj-mono-mul': ['byy x^3', 'なし'], 'hj-minus-paren': ['3x|+4 / -3x|-4 → -3x - 4', 'なし'], 'hj-quad-sqrt': ['点 3 3、-3 -3 矢印', 'なし'], 'hj-quad-coef': ['(a|b|c) x^2|+4x|-3 / 1|4|-3', '(a|b|c) 2x^2|-7x|_ / 2|-7|0'] })[id] || ['なし', 'なし']).slice(0, f.length)) && (f.length >= 1 || id === 'hj-sys-check'); }), 'お手本: 答えの あとの 行の 図');
     if (T.fails() === n0) console.log('  種類の 数: ' + Object.keys(kinds).map(k => k + ' ' + kinds[k]).join('、'));
   }
 };

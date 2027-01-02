@@ -1,7 +1,7 @@
 /* ============================================================
  * コース: はじまりの大地 ④ 形の丘
  * 星の 夜の 丘。かどっこの草原・ひろさの草原・たかくの森・うつしえの洞窟・まどかの塔・ちょっかくの神殿・もやの天文台
- * 型 41・敵 27(ザコ 22・ボス 5)・お手本 41。文・絵・地図・曲は 先生の 資料の 写し
+ * 型 47・敵 27(ザコ 22・ボス 5)・お手本 47。文・絵・地図・曲は 先生の 資料の 写し
  * ============================================================ */
 (function () {
 'use strict';
@@ -377,6 +377,29 @@ types['hj-poly-sum'] = {
   }
 };
 
+types['hj-quad-angle'] = {
+  name: '四角形の残りの角', level: 1,
+  gen: function (R) {
+    /* v … 4つの 角。図は、角の 大きさを 本当に その とおりに かく。x … 答える 角の 番号 */
+    const G = M.geo, W = Math.PI / 180, x = R.int(0, 3);
+    const B = function (v, t) { const P = [[0, 0], [t[0], 0]], d = G.on(P[0], 1, v[0]), c = [Math.cos((180 - v[1]) * W), Math.sin((180 - v[1]) * W)], D = [d[0] * t[1], d[1] * t[1]]; const g = v[0] + 180 + v[3], e = [Math.cos(g * W), Math.sin(g * W)], k = c[0] * e[1] - c[1] * e[0]; if (Math.abs(k) < 0.05) return null; const a = ((D[0] - P[1][0]) * e[1] - (D[1] - P[1][1]) * e[0]) / k; return [P[0], P[1], [P[1][0] + c[0] * a, c[1] * a], D]; };
+    const good = function (P) { if (!P) return false; const L = P.map(function (p, i) { return G.dist(p, P[(i + 1) % 4]); }), m = Math.max.apply(null, L); return P[2][1] > 0 && Math.min.apply(null, L) >= 0.5 * m; };
+    const v = pickUntil(function () { const a = 5 * R.int(12, 26), b = 5 * R.int(12, 26), c = 5 * R.int(12, 26); return [a, b, c, 360 - a - b - c, R.int(80, 120) / 100, R.int(70, 110) / 100]; },
+      function (v) { return v[3] >= 60 && v[3] <= 130 && v[x] !== 90 && [0, 1, 2, 3].every(function (i) { return i === x || v[i] !== v[x]; }) && good(B(v, [v[4], v[5]])) && [0, 1, 2, 3].every(function (i) { const P = B(v, [v[4], v[5]]); return Math.abs(G.angleDeg(P[i], P[(i + 1) % 4], P[(i + 3) % 4]) - v[i]) < 1e-6; }); }, [80, 95, 75, 110, 1, 1]);
+    const c0 = 15 * R.int(0, 23), C = Math.cos(c0 * W), S = Math.sin(c0 * W), P = B(v, [v[4], v[5]]).map(function (p) { return [5 * (p[0] * C - p[1] * S), 5 * (p[0] * S + p[1] * C)]; });
+    const I = [{ t: 'poly', pts: P, fill: true }].concat(P.map(function (p, i) { return { t: 'angle', at: p, a: P[(i + 1) % 4], b: P[(i + 3) % 4], label: i === x ? 'x' : v[i] + '°', color: i === x ? 'acc' : 'fg' }; }));
+    const o = [0, 1, 2, 3].filter(function (i) { return i !== x; }).map(function (i) { return v[i]; }), s = o[0] + o[1] + o[2], ans = String(v[x]);
+    return {
+      text: '図の 四角形で、x は 何度か。', form: 'x = □°', answers: [ans],
+      fig: { type: 'geo', items: I },
+      num: [G.angleDeg(P[x], P[(x + 1) % 4], P[(x + 3) % 4])],     /* 検算：かいた 図の 角を はかる */
+      hint: '四角形は 三角形 2つ分。4つの 角の 和は いつも 同じ',
+      explain: ['四角形の 内角の 和は 180 × 2 = 360 で、360°', o.join(' + ') + ' = ' + s + '。360 - ' + s + ' = ' + v[x] + ' なので、答えは x = ' + v[x] + '°'],
+      mistakes: U.mistakes([ans], [{ answers: [String(180 - v[x])], tag: 'angle-ext', msg: '外がわの 角を 答えて いないか 見直そう' }, { answers: [String(s - 180)], tag: 'quad-180', msg: '四角形の 内角の 和が 何度かを 見直そう' }, { answers: [String(v[x] + 10)], tag: 'angle-calc', msg: '3つの 角の 足し算を、もう一度 たしかめよう' }, { answers: [String(v[x] - 10)], tag: 'angle-calc', msg: '3つの 角の 足し算を、もう一度 たしかめよう' }])
+    };
+  }
+};
+
 /* ---- せいたかくタカ ---- */
 types['hj-poly-ext'] = {
   name: '正多角形の外角', level: 1,
@@ -469,6 +492,22 @@ types['hj-cong-cond'] = {
       verify: function () { return I.filter(function (i) { return i.t === 'angle'; }).length / 2 === w; },     /* 検算：図に ある 角の 印を 数える */
       hint: '印の 付いた 辺が 何組、角が 何組 あるかを 数える',
       explain: [['印の 付いた 辺が 3組。角の 印は ない', '印の 付いた 辺が 2組、角が 1組。その 角は、2つの 辺の 間に ある', '印の 付いた 辺が 1組、角が 2組。角は、その 辺の 両端に ある'][w], '答えは ' + c[w]]
+    };
+  }
+};
+
+types['hj-cong-need'] = {
+  name: '合同に足りない角を選ぶ', level: 2,
+  gen: function (R) {
+    /* 2組の 辺が 等しい。間の 角は、2つの 辺に 共通な 頂点の 角。j … 共通な 頂点の 番号。N … 2つ目の 三角形の 頂点の 名前（対応する 順） */
+    const j = R.int(0, 2), N = R.pick(['DEF', 'DFE', 'EDF', 'EFD', 'FDE', 'FED']), A = 'ABC', p = (j + 1) % 3, q = (j + 2) % 3, t = R.chance(0.5);
+    const E = function (i, k) { const a = Math.min(i, k), b = Math.max(i, k); return A[a] + A[b] + ' = ' + N[a] + N[b]; }, L = t ? [E(j, p), E(j, q)] : [E(j, q), E(j, p)], T = function (i) { return '角' + A[i] + ' = 角' + N[i]; };
+    return {
+      text: '三角形ABC と 三角形' + N + ' で、' + L.join('、') + '。2つの 三角形が 合同と 言うには、あと どの 角が 等しいと よいか。',
+      choices: [0, 1, 2].map(function (i) { return i === j ? { text: T(i), ok: true } : { text: T(i), tag: 'cong-between', msg: 'その 角が、等しい 2つの 辺の 間に あるかを 見直そう' }; }), cols: 1,
+      verify: function () { const c = A.split('').filter(function (z) { return L.every(function (s) { return s.slice(0, 2).indexOf(z) >= 0; }); }); return c.length === 1 && c[0] === A[j]; },     /* 検算：2つの 式の 左に、どちらにも 出てくる 文字を さがす */
+      hint: '三角形を かいて、等しい 2つの 辺に 印を 付けて みる',
+      explain: ['三角形ABC で 等しいと 分かった 2つの 辺は、頂点' + A[j] + ' で つながる', '間の 角が 等しいと「2組の 辺と その間の 角」に なる。答えは ' + T(j)]
     };
   }
 };
@@ -661,6 +700,21 @@ types['hj-similar-side'] = {
   }
 };
 
+types['hj-similar-shadow'] = {
+  name: '影で高さをはかる', level: 1,
+  gen: function (R) {
+    /* 棒の 高さ h、影 s。大きい ものの 影は k倍。高さは h × k。o … 大きい もの */
+    const v = pickUntil(function () { return [R.int(1, 4), R.int(1, 6), R.int(2, 9)]; }, function (v) { const a = v[0], b = v[1], k = v[2]; return a !== b && b * k <= 36 && a * k <= 30 && b * k - b + a !== a * k; }, [1, 2, 5]), h = v[0], s = v[1], k = v[2], o = R.pick(['木', '電柱', '旗の さお']), ans = String(h * k), S = s * k;
+    return {
+      text: '同じ ときに、高さ ' + h + 'm の 棒の 影は ' + s + 'm、' + o + 'の 影は ' + S + 'm だった。' + o + 'の 高さは 何m か。', form: '□ m', answers: [ans],
+      num: [S * h / s],     /* 検算：影 1m あたりの 高さから 出す */
+      hint: '棒と その 影、' + o + 'と その 影で できる 2つの 三角形は 相似',
+      explain: ['影は ' + S + ' ÷ ' + s + ' = ' + k + ' で ' + k + '倍', '高さも ' + k + '倍で ' + h + ' × ' + k + ' = ' + h * k + '。答えは ' + h * k + 'm'],
+      mistakes: U.mistakes([ans], [{ answers: [String(S - s + h)], tag: 'similar-add', msg: '何m ちがうかでは なく、何倍かを 見直そう' }, { answers: [String(k)], tag: 'similar-times', msg: '何倍かを 答えて 止まって いないか 見直そう' }, { answers: [String(S)], tag: 'shadow-as-height', msg: '影の 長さを そのまま 答えて いないか 見直そう' }])
+    };
+  }
+};
+
 /* ==================== うつしえの洞窟 2階 ==================== */
 
 /* ---- ひきのばしイカ ---- */
@@ -692,6 +746,22 @@ types['hj-similar-area'] = {
       hint: k ? '同じ 数を 2つ かけると その 数に なるのは、いくつかを さがす' : 'たても 横も 同じだけ のびる ことを、方眼で 考える',
       explain: k ? ['面積は、たてと 横の 両方が のびる。だから、同じ 数を 2つ かけた 比', [ans[0], ans[1]].map(function (z) { return z + ' × ' + z + ' = ' + z * z; }).join('、') + ' なので、答えは ' + ans[0] + ' : ' + ans[1]] : ['たても 横も のびるので、面積は 同じ 数を 2つ かけた 比', [c[0], c[1]].map(function (z) { return z + ' × ' + z + ' = ' + z * z; }).join('、') + ' なので、答えは ' + ans[0] + ' : ' + ans[1]],
       mistakes: U.mistakes(ans, E)
+    };
+  }
+};
+
+types['hj-similar-times'] = {
+  name: '広げた絵の面積は何倍か', level: 2,
+  gen: function (R) {
+    /* r が 真なら、面積が 何倍かから 長さが 何倍か */
+    const r = R.chance(0.4), k = R.int(3, 12), q = k * k, o = R.pick(['写真', 'ポスター', '地図', '正方形の 紙', '三角形の 旗']), ans = String(r ? k : q);
+    let n = 0; for (let i = 0; i < k; i++) n += 2 * i + 1; let m = 0; for (let t = q, i = 1; t > 0; i += 2) { t -= i; m++; }     /* 検算：方眼の ますを、かぎの 形に 足して いく。もどす ときは ひいて いく */
+    return {
+      text: r ? o + 'を、形を かえずに 大きくしたら、面積が ' + q + '倍に なった。1辺の 長さは 何倍に なったか。' : o + 'を、形を かえずに、1辺の 長さが ' + k + '倍に なる ように 大きくした。面積は 何倍に なるか。', form: '□ 倍', answers: [ans],
+      num: [r ? m : n],
+      hint: r ? '同じ 数を 2つ かけると ' + q + ' に なるのは いくつかを さがす' : 'たても 横も ' + k + '倍に なる ことを 考える',
+      explain: r ? ['たても 横も 同じだけ のびる。面積は、同じ 数を 2つ かけた 数に なる', k + ' × ' + k + ' = ' + q + ' なので、答えは ' + k + '倍'] : ['たても 横も ' + k + '倍に のびる', k + ' × ' + k + ' = ' + q + ' なので、答えは ' + q + '倍'],
+      mistakes: U.mistakes([ans], r ? [{ answers: [String(q)], tag: 'area-as-length', msg: '長さと 面積の ふえ方を、同じに して いないか 見直そう' }, q % 2 === 0 ? { answers: [String(q / 2)], tag: 'sq-double', msg: '2 で わるのでは なく、2つ かけて なる 数を さがそう' } : null] : [{ answers: [String(k)], tag: 'area-as-length', msg: '長さと 面積の ふえ方を、同じに して いないか 見直そう' }, { answers: [String(2 * k)], tag: 'sq-double', msg: '2倍では なく、同じ 数を 2つ かけたか 見直そう' }])
     };
   }
 };
@@ -963,6 +1033,26 @@ types['hj-construct'] = {
   }
 };
 
+types['hj-sector-arc'] = {
+  name: '円周から弧の長さを求める', level: 2,
+  gen: function (R) {
+    /* L … [分子, 分母]。円周は 分母の 倍数 */
+    const G = M.geo, v = pickUntil(function () { return [R.pick([[1, 3], [1, 4], [1, 5], [1, 6], [1, 8], [1, 9], [1, 10], [1, 12], [2, 3], [3, 4], [2, 5]]), R.int(2, 9)]; }, function (v) { const q = v[0][1]; return q * v[1] >= 12 && q * v[1] <= 72 && v[0][0] * v[1] !== q && v[1] !== q; }, [[1, 6], 4]), p = v[0][0], q = v[0][1], n = v[1], l = q * n, c = 360 * p / q, k = p * n, ans = String(k), t = 15 * R.int(0, 23), O = [0, 0], S = [O], U2 = [];
+    for (let i = 0; i <= c; i += 2) { S.push(G.on(O, 3, t + i)); U2.push(G.on(O, 3, t + i)); } if (c % 2) { S.push(G.on(O, 3, t + c)); U2.push(G.on(O, 3, t + c)); }
+    const I = [{ t: 'circle', c: O, r: 3, color: 'dim' }, { t: 'poly', pts: S, fill: true }, { t: 'curve', pts: U2, color: 'acc' }];
+    if (c < 100) { const o = { t: 'angle', at: O, a: S[1], b: S[S.length - 1], label: c + '°', color: 'fg' }; if (c < 49.8) o.r = c < 36 ? 34 : 26; I.push(o); } else { const B = []; for (let i = 0; i <= 60; i++) B.push(G.on(O, 0.7, t + c * i / 60)); I.push({ t: 'curve', pts: B, color: 'fg' }, { t: 'text', p: G.on(O, 1.5, t + c / 2), s: c + '°', color: 'fg' }); }
+    let a = 0; for (let i = 1; i < U2.length; i++) a += G.angleDeg(O, U2[i - 1], U2[i]);     /* 検算：かいた 弧の 角を 細かく 足して、円周に かける */
+    return {
+      text: '図の 円の 円周は ' + l + 'cm。中心角が ' + c + '° の おうぎ形の、弧の 長さは 何cm か。', form: '□ cm', answers: [ans],
+      fig: { type: 'geo', items: I },
+      num: [Math.round(a * l / 360 * 1e6) / 1e6],
+      hint: '中心角が、1周の 360° の どれだけかを 見る。弧も 円周の 同じだけ',
+      explain: [c + '° は、360° の {' + p + '/' + q + '}', '弧も 円周の {' + p + '/' + q + '} で ' + l + ' ÷ ' + q + (p === 1 ? '' : ' × ' + p) + ' = ' + k + '。答えは ' + k + 'cm'],
+      mistakes: U.mistakes([ans], [{ answers: [String(l - k)], tag: 'sector-rest', msg: '残りの 部分を 答えて いないか 見直そう' }, { answers: [String(2 * k)], tag: 'sector-half', msg: '1周が 何度かを 見直そう' }, p > 1 ? { answers: [String(n)], tag: 'sector-one', msg: '1つ分で、止まって いないか 見直そう' } : null])
+    };
+  }
+};
+
 /* ==================== まどかの塔 ボス 塔の時計師エンシュウサイ ==================== */
 
 types['hj-sector-len'] = {
@@ -1195,6 +1285,25 @@ types['hj-tri-30'] = {
       hint: '正三角形を 半分に 切った 形。辺の 比は、短い 方から 1 : √3 : 2',
       explain: ['いちばん 短い 辺は、30° の 角の 向かいに ある 辺', ['斜辺は その 2倍。' + m + ' × 2 = ' + 2 * m + ' なので、答えは x = ' + 2 * m, '斜辺の 半分。' + 2 * m + ' ÷ 2 = ' + m + ' なので、答えは x = ' + m, 'x は、短い 辺の √3倍。答えは x = ' + r, '短い 辺は ' + 2 * m + ' ÷ 2 = ' + m + '。x は その √3倍で、答えは x = ' + r, r + ' は、短い 辺の √3倍。答えは x = ' + m][k]],
       mistakes: U.mistakes([ans], E.map(function (z) { return { answers: [z[0]], tag: z[1], msg: z[2] }; }))
+    };
+  }
+};
+
+types['hj-pyth-check'] = {
+  name: '直角三角形を見分ける', level: 2,
+  gen: function (R) {
+    /* g … 直角三角形に なる 3辺（2乗の 値）、n … ならない 3辺。長い 順に ならべず、小さい 順に 書く。√ は 1つまで */
+    const g = R.pick([[9, 16, 25], [36, 64, 100], [25, 144, 169], [1, 4, 5], [1, 9, 10], [4, 9, 13], [4, 16, 20], [1, 16, 17], [4, 25, 29], [9, 25, 34], [7, 9, 16], [5, 4, 9], [11, 25, 36]]);
+    const P = R.shuffle([[4, 9, 16], [16, 25, 36], [25, 36, 49], [36, 49, 81], [16, 36, 64], [25, 64, 81], [9, 25, 36], [49, 64, 100], [25, 25, 64], [16, 16, 36], [9, 9, 16], [4, 9, 15], [9, 16, 30], [4, 16, 19], [25, 81, 100]]).slice(0, 2);
+    const q = function (N) { const r = Math.round(Math.sqrt(N)); if (r * r === N) return String(r); let k = 1; for (let i = 2; i * i <= N; i++) if (N % (i * i) === 0) k = i; const m = N / (k * k); return (k === 1 ? '' : k) + (m < 10 ? '√' + m : '√{' + m + '}'); };
+    const T = function (v) { return v.map(function (n) { return q(n) + 'cm'; }).join('、'); }, L = R.shuffle([g].concat(P));
+    const Z = function (v) { const s = v.slice().sort(function (a, b) { return a - b; }).map(Math.sqrt), c = (s[0] * s[0] + s[1] * s[1] - s[2] * s[2]) / (2 * s[0] * s[1]); return Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI; };     /* 検算：いちばん 大きい 角を 計算する */
+    return {
+      text: '3つの 辺の 長さ（cm）が つぎの 三角形の 中で、直角三角形は どれか。', expr: L.map(function (v) { return '(' + v.map(q).join(', ') + ')'; }).join('、'),
+      choices: L.map(function (v) { return v === g ? { text: T(v), ok: true } : { text: T(v), tag: 'pyth-check', msg: '短い 2つの 辺の 2乗を 足して、長い 辺の 2乗と くらべよう' }; }), cols: 1,
+      verify: function () { return L.every(function (v) { return (Math.abs(Z(v) - 90) < 1e-6) === (v === g); }); },
+      hint: '2乗して くらべる。短い 2つを 足すと、いちばん 長い 辺の 2乗に なるか',
+      explain: [T(g).replace(/cm/g, '') + ' を 2乗すると ' + g.join('、'), g[0] + ' + ' + g[1] + ' = ' + g[2] + ' で ちょうど 合う', '答えは ' + T(g)]
     };
   }
 };
@@ -1700,6 +1809,18 @@ const otehon = {
       { head: '内角の 和が 900° なら', e: '900 ÷ 180 + 2 = 7', t: '三角形が 5つ。角は それより 2つ 多い', fig: fan([240, 295, 345, 38, 90, 142, 192], true) }],
     next: '三角形は いくつ できるかな'
   },
+  'hj-quad-angle': {
+    title: '4つの 角の 和は 360°',
+    think: ['四角形に 線を 1本 引くと、三角形が 2つ できる。', 'だから、4つの 角の 和は 180° の 2つ分。'],
+    q: '図の 四角形で、x は 何度か。', same: { fig: ['"label":"80°"', '"label":"95°"', '"label":"110°"'] }, fig: { type: 'geo', items: [{ t: 'poly', pts: [[0.0000, 0.0000], [5.0000, 0.0000], [5.2161, 2.4703], [0.7988, 4.5301]], fill: true }, { t: 'angle', at: [0.0000, 0.0000], a: [5.0000, 0.0000], b: [0.7988, 4.5301], label: '80°', color: 'fg' }, { t: 'angle', at: [5.0000, 0.0000], a: [5.2161, 2.4703], b: [0.0000, 0.0000], label: '95°', color: 'fg' }, { t: 'angle', at: [5.2161, 2.4703], a: [0.7988, 4.5301], b: [5.0000, 0.0000], label: '110°', color: 'fg' }, { t: 'angle', at: [0.7988, 4.5301], a: [0.0000, 0.0000], b: [5.2161, 2.4703], label: 'x', color: 'acc' }] },
+    steps: [
+      { e: '180 × 2 = 360', t: '三角形 2つ分' },
+      { e: '80 + 95 + 110 = 285', t: '分かって いる 3つの 角を 足す' },
+      { e: '360 - 285 = 75', t: '残りが x' }],
+    ans: 'x = 75°',
+    after: [{ head: '1つの 角 x と、90°、90°、60° なら', e: '360 - 240 = 120', t: '90 + 90 + 60 = 240', fig: null }],
+    next: '4つ 合わせると 何度かな'
+  },
   'hj-poly-ext': {
     title: '1周すると 360°',
     think: ['辺を まっすぐ のばした とき、外に できる 角が 外角。', '外がわを 1周すると、向きは ちょうど 360° 回る。'],
@@ -1740,6 +1861,18 @@ const otehon = {
       { head: '辺の 印が 3組 なら', e: '3', t: '角の 印は ない。3組の 辺が 等しい', fig: futatu('sss') },
       { head: '辺が 1組、角が 2組 なら', e: '1 + 2 = 3', t: '角は、その 辺の 両端に ある', fig: futatu('asa') }],
     next: '辺は 何組、角は 何組かな'
+  },
+  'hj-cong-need': {
+    title: '間の 角を さがす',
+    think: ['2組の 辺が 等しい だけでは、合同とは 言えない。ひらき方が 変わる。', '2つの 辺の 間の 角が 等しいと、形が 1つに 決まる。'],
+    q: '三角形ABC と 三角形DEF で、AB = DE、BC = EF。', fig: { type: 'geo', items: [{ t: 'poly', pts: [[0.6, 3], [0, 0], [4, 0]], fill: true }, { t: 'seg', a: [0.6, 3], b: [0, 0], color: 'acc' }, { t: 'seg', a: [0, 0], b: [4, 0], color: 'acc' }, { t: 'point', p: [0.6, 3], label: 'A', pos: 'n', dot: false }, { t: 'point', p: [0, 0], label: 'B', pos: 'sw', dot: false }, { t: 'point', p: [4, 0], label: 'C', pos: 'se', dot: false }] },
+    steps: [
+      { e: 'AB = DE、BC = EF', t: '等しいのは、辺AB と 辺BC' },
+      { e: '角B', t: '2つの 辺は B で つながる。間の 角は 角B', fig: { type: 'geo', items: [{ t: 'poly', pts: [[0.6, 3], [0, 0], [4, 0]], fill: true }, { t: 'seg', a: [0.6, 3], b: [0, 0], color: 'acc' }, { t: 'seg', a: [0, 0], b: [4, 0], color: 'acc' }, { t: 'angle', at: [0, 0], a: [4, 0], b: [0.6, 3], label: '○', color: 'acc' }, { t: 'point', p: [0.6, 3], label: 'A', pos: 'n', dot: false }, { t: 'point', p: [0, 0], label: 'B', pos: 'sw', dot: false }, { t: 'point', p: [4, 0], label: 'C', pos: 'se', dot: false }] } },
+      { e: '角B = 角E', t: 'これで「2組の 辺と その間の 角」に なる' }],
+    ans: '角B = 角E',
+    after: [{ head: 'AC = DF、BC = EF なら', e: '角C = 角F', t: '2つの 辺は C で つながる', fig: null }],
+    next: '2つの 辺は どこで つながるかな'
   },
   'hj-isosceles-ext': {
     title: '同じ 角が 2つ',
@@ -1811,6 +1944,17 @@ const otehon = {
       { head: 'ほかの 辺が 9cm と 18cm、x が 10cm の 方 なら', e: '10 × 2 = 20', t: '9 から 18 は 2倍。x も 2倍', fig: soji(K9, K18, '10cm', 'x', { more: [by(K9[0], K9[2], K9[1], '9cm'), by(K18[0], K18[2], K18[1], '18cm')] }) }],
     next: '比の 1つ分は 何cm かな'
   },
+  'hj-similar-shadow': {
+    title: '影も 相似',
+    think: ['同じ ときなら、日の 光は 同じ 向きに さす。', 'だから、棒と 影、木と 影で できる 三角形は 相似に なる。'],
+    q: '同じ ときに、高さ 1m の 棒の 影は 2m、木の 影は 10m だった。', fig: { type: 'geo', items: [{ t: 'poly', pts: [[0, 0], [2, 0], [0, 1]], fill: true }, { t: 'poly', pts: [[4, 0], [14, 0], [4, 5]], fill: true }, { t: 'text', p: [1, 0], s: '2m', off: [0, 14] }, { t: 'text', p: [9, 0], s: '10m', off: [0, 14] }, { t: 'text', p: [0, 0.5], s: '1m', off: [-16, 0] }] },
+    steps: [
+      { e: '10 ÷ 2 = 5', t: '影は 5倍' },
+      { e: '1 × 5 = 5', t: '高さも 5倍' }],
+    ans: '5 m',
+    after: [{ head: '高さ 2m の 棒の 影が 3m、電柱の 影が 12m なら', e: '2 × 4 = 8', t: '影は 12 ÷ 3 で 4倍', fig: null }],
+    next: '影は 何倍かな'
+  },
   'hj-similar-area': {
     title: 'たても 横も のびる',
     think: ['相似な 形は、たても 横も 同じだけ のびる。', 'だから、広さは 同じ 数を 2つ かけた 分だけ ふえる。'],
@@ -1823,6 +1967,17 @@ const otehon = {
     after: [
       { head: '相似比が 3 : 5 なら', e: '3 × 3 = 9、5 × 5 = 25', t: 'どちらも 同じ 数を 2つ かける', fig: paper(9, 5, [{ p: box(0, 0, 3, 3), fill: 'acc' }, box(4, 0, 5, 5)], [], { maxH: 200 }) },
       { head: '面積の 比が 16 : 49 で、相似比 なら', e: '4 × 4 = 16、7 × 7 = 49', t: '2つ かけて 16 と 49 に なる 数', fig: paper(12, 7, [{ p: box(0, 0, 4, 4), fill: 'acc' }, box(5, 0, 7, 7)], [], { maxH: 200 }) }],
+    next: '同じ 数を 2つ かけよう'
+  },
+  'hj-similar-times': {
+    title: '面積は 2つ分 のびる',
+    think: ['形を かえずに 大きくすると、たても 横も 同じだけ のびる。', '面積は たて × 横。だから、同じ 数を 2つ かける。'],
+    q: '写真を、形を かえずに、1辺の 長さが 3倍に なる ように 大きくした。', fig: { type: 'paper', w: 5, h: 3, shapes: [{ p: [[0, 0], [1, 0], [1, 1], [0, 1]], fill: 'acc' }, [[2, 0], [5, 0], [5, 3], [2, 3]]], maxH: 200 },
+    steps: [
+      { e: '3 × 1 = 3', t: 'たても 横も 3倍。1ますが 3ますに なる' },
+      { e: '3 × 3 = 9', t: 'たて 3ます、横 3ます。面積は 9倍' }],
+    ans: '9 倍',
+    after: [{ head: '面積が 49倍に なったら', e: '7 × 7 = 49', t: '1辺の 長さは 7倍', fig: null }],
     next: '同じ 数を 2つ かけよう'
   },
   'hj-midpoint': {
@@ -1938,6 +2093,17 @@ const otehon = {
       { head: '家から まっすぐな 川まで いちばん 短い 道 なら', e: '垂線', t: '川と 直角に 交わる 線が、いちばん 短い', fig: geo([sg([-4, -2], [4, -2], { w: 2.4 }), tx([4, -2], 'ℓ', { off: [11, 0], size: 15 }), sg([0, 2.6], [-2.6, -2], { dash: true, color: 'dim', w: 2 }), sg([0, 2.6], [3, -2], { dash: true, color: 'dim', w: 2 }), sg([0, 2.6], [0, -2], YE), ra([0, -2], [1, -2], [0, 2], { w: 2.2 }), dt([0, 2.6], { r: 5 }), tx([0, 2.6], 'P', { off: [0, -14], size: 15 })], { view: [-4, -2, 4, 2.6], pad: 24, maxH: 200 }) }],
     next: '何から 同じ きょりかな'
   },
+  'hj-sector-arc': {
+    title: '弧も 同じ 割合',
+    think: ['おうぎ形の まるい 所の 長さが、弧の 長さ。', '中心角が 1周の 半分なら、弧も 円周の 半分。同じ 割合に なる。'],
+    q: '図の 円の 円周は 24cm。中心角が 90° の おうぎ形の、弧の 長さは 何cm か。', fig: null,
+    steps: [
+      { e: '360 ÷ 90 = 4', t: '90° が 4つで、ちょうど 1周' },
+      { e: '24 ÷ 4 = 6', t: '円周を 4つに 分けた 1つ分' }],
+    ans: '6 cm',
+    after: [{ head: '中心角が 270° なら', e: '6 × 3 = 18', t: '90° の 3つ分。弧も 3つ分' }],
+    next: '1周の どれだけかな'
+  },
   'hj-sector-len': {
     title: '円の 何こ分かな',
     think: ['弧の 長さは、円周を 同じに 切り分けた 何こ分か。', '面積も 同じ 考え方。先に、円の どれだけかを 出す。'],
@@ -2034,6 +2200,19 @@ const otehon = {
       { head: '斜辺が 14 で、短い 辺 なら', e: '14 ÷ 2 = 7', t: '斜辺の 半分', fig: han3('x', '', '14', { half: true }) },
       { head: '斜辺が 8 で、もう 1つの 辺 なら', e: '8 ÷ 2 × √3 = 4√3', t: '先に 短い 辺。それを √3倍 する', fig: han3('', 'x', '8', { half: true }) }],
     next: 'いちばん 短い 辺を さがそう'
+  },
+  'hj-pyth-check': {
+    title: '2乗して くらべる',
+    think: ['直角三角形では、短い 2つの 辺の 2乗を 足すと、長い 辺の 2乗に なる。', '逆に、そう なって いれば、直角三角形と 言える。'],
+    q: '(4, 5, 6)、(3, 4, 5)、(6, 7, 9)', fig: null,
+    steps: [
+      { e: '4^2 + 5^2 = 41', t: '4cm、5cm、6cm を しらべる' },
+      { e: '6^2 = 36', t: '41 と 合わない。だから ちがう' },
+      { e: '3^2 + 4^2 = 25', t: '3cm、4cm、5cm を しらべる' },
+      { e: '5^2 = 25', t: 'ちょうど 合う。直角三角形に なる' }],
+    ans: '3cm、4cm、5cm',
+    after: [{ head: '1cm、2cm、√5cm なら', e: '1^2 + 2^2 = 5', t: '√5 の 2乗も 5。これも 直角三角形', fig: null }],
+    next: '長い 辺は どれかな'
   },
   'hj-pyth-full': {
     title: 'どれが 斜辺かな',
@@ -2623,16 +2802,16 @@ const enemies = {
   maamotto: foe('まるまるマーモット', 'hj-maamotto', ['hj-area-circle', 'hj-circle-len']),
   sekirei: foe('たいせきセキレイ', 'hj-sekirei', ['hj-vol-prism', 'hj-vol-cone', 'hj-vol-unit']),
   // たかくの森
-  kamoshika: foe('かどかどカモシカ', 'hj-kamoshika', ['hj-poly-sum'], { level: 2, hp: 1, atk: 1 }),
+  kamoshika: foe('かどかどカモシカ', 'hj-kamoshika', ['hj-poly-sum', 'hj-quad-angle'], { level: 2, hp: 1, atk: 1 }),
   taka: foe('せいたかくタカ', 'hj-taka', ['hj-poly-ext'], { level: 2, hp: 1, atk: 1 }),
-  doodoo: foe('ごうどうドードー', 'hj-doodoo', ['hj-cong-side', 'hj-cong-cond'], { level: 3, hp: 1.2, atk: 1 }),
+  doodoo: foe('ごうどうドードー', 'hj-doodoo', ['hj-cong-side', 'hj-cong-cond', 'hj-cong-need'], { level: 3, hp: 1.2, atk: 1 }),
   takakunosuke: { name: '森の測量士タカクノスケ', sprite: 'hj-b-mori4', boss: true, level: 5, hp: 6, atk: 1.2, line: '拙者は 測量士タカクノスケ。かくれた 線を 1本 引けば、角は おのずと 見えてくる!',
     winLine: 'おみごとで ござる! かくれた 線を、しかと 見ぬかれたな。空に 星座が もどりもうした。お通りあれ!',
     item: '「かめ座の ほし石」が 光った! こうらの 六角形に 線を 引くと、4つの 三角形に 分かれて いる。',
     types: ['hj-isosceles-ext', 'hj-parallel-bend', 'hj-proof-order'] },
   // うつしえの洞窟
-  araiguma: foe('そうじアライグマ', 'hj-araiguma', ['hj-similar-ratio', 'hj-similar-side'], { level: 3, hp: 1, atk: 1 }),
-  ika: foe('ひきのばしイカ', 'hj-ika', ['hj-similar-area'], { level: 4, hp: 1.2, atk: 1 }),
+  araiguma: foe('そうじアライグマ', 'hj-araiguma', ['hj-similar-ratio', 'hj-similar-side', 'hj-similar-shadow'], { level: 3, hp: 1, atk: 1 }),
+  ika: foe('ひきのばしイカ', 'hj-ika', ['hj-similar-area', 'hj-similar-times'], { level: 4, hp: 1.2, atk: 1 }),
   tentoumushi: foe('ちゅうてんテントウムシ', 'hj-tentoumushi', ['hj-midpoint'], { level: 5, hp: 1.3, atk: 1 }),
   nobichidimi: { name: '洞窟の写し絵師ノビチヂミ', sprite: 'hj-b-doukutsu4', boss: true, level: 6, hp: 6, atk: 1.2, line: 'わたしは 写し絵師ノビチヂミ。大きさは 変えても、形は 変えない。比を ごらんなさい!',
     winLine: 'すばらしい! のばしても ちぢめても、同じ 形を 見つけましたね。空にも 絵が もどりました。お進みなさい',
@@ -2641,7 +2820,7 @@ const enemies = {
   // まどかの塔
   gumo: foe('ぐるぐるグモ', 'hj-gumo', ['hj-circ-ins', 'hj-circ-cen'], { level: 8, hp: 1.2, atk: 1 }),
   chouchou: foe('ちょっけいチョウチョ', 'hj-chouchou', ['hj-circ-dia'], { level: 8, hp: 1.2, atk: 1 }),
-  oogiwashi: foe('おうぎオウギワシ', 'hj-oogiwashi', ['hj-sector-frac', 'hj-construct'], { level: 9, hp: 1.3, atk: 1 }),
+  oogiwashi: foe('おうぎオウギワシ', 'hj-oogiwashi', ['hj-sector-frac', 'hj-construct', 'hj-sector-arc'], { level: 9, hp: 1.3, atk: 1 }),
   enshuusai: { name: '塔の時計師エンシュウサイ', sprite: 'hj-b-tou4', boss: true, level: 11, hp: 6, atk: 1.2, line: 'わしは 時計師エンシュウサイ。中心から 見た 角の 半分、それが 円周の 上の 角じゃ!',
     winLine: 'かちり! うむ、針が ぴたりと 合ったわい。同じ 弧なら、どこから 見ても 同じ 角じゃ。さあ、先へ 進むのじゃ',
     item: '「時計座の ほし石」が 光った! 円の 上の どこから 見ても、同じ 弧なら、いつも 同じ 角だ。',
@@ -2649,7 +2828,7 @@ const enemies = {
   // ちょっかくの神殿
   karasu: foe('ちょっかくカラス', 'hj-karasu', ['hj-pyth-hyp', 'hj-pyth-leg2'], { level: 12, hp: 1.2, atk: 1 }),
   shachi: foe('しゃへんシャチ', 'hj-shachi', ['hj-pyth-root'], { level: 13, hp: 1.3, atk: 1 }),
-  nezumi: foe('じょうぎネズミ', 'hj-nezumi', ['hj-tri-45', 'hj-tri-30'], { level: 14, hp: 1.3, atk: 1 }),
+  nezumi: foe('じょうぎネズミ', 'hj-nezumi', ['hj-tri-45', 'hj-tri-30', 'hj-pyth-check'], { level: 14, hp: 1.3, atk: 1 }),
   sanheita: { name: '神殿の棟梁サンヘイタ', sprite: 'hj-b-shinden4', boss: true, level: 16, hp: 6, atk: 1.2, line: 'おいらは 棟梁サンヘイタ。直角が 1つと 辺が 2つ あれば、残りの 長さも わかるぜ!',
     winLine: 'やるじゃねえか! 測りも しないで、長さを ぴたりと 当てたな。気もちの いい 仕事だ。さあ、通りな!',
     item: '「ほかけ船座の ほし石」が 光った! 帆は 直角三角形。たてと 横が 決まれば、斜辺も 1つに 決まる。',

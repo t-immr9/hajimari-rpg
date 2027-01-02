@@ -1,7 +1,7 @@
 /* ============================================================
  * コース: はじまりの大地 ③ 変化の川
  * 夕方の 川べり。くらべの草原・はやせの草原・ひれいの森・かたむきの洞窟・ほうぶつの塔・かたよりの神殿・もやの水門
- * 型 41・敵 27(ザコ 22・ボス 5)・お手本 41。文・絵・地図・曲は 先生の 資料の 写し
+ * 型 47・敵 27(ザコ 22・ボス 5)・お手本 47。文・絵・地図・曲は 先生の 資料の 写し
  * ============================================================ */
 (function () {
 'use strict';
@@ -403,6 +403,23 @@ types['hj-prop-val'] = {
   }
 };
 
+types['hj-prop-table'] = {
+  name: '比例の表で何倍かを見る', level: 1,
+  gen: function (R) {
+    /* x が 何倍に なると y も 同じ 何倍。u … 表の はじめの x、k … 何倍か、a … 比例定数。f が 真なら、はじめの y を 答える */
+    const sa = R.chance(0.3) ? -1 : 1, f = R.chance(0.3), v = pickUntil(function () { return [R.int(1, 6), R.int(2, 5), R.int(2, 9)]; }, function (v) { return v[0] * v[1] <= 20 && v[0] * v[2] !== v[0] * v[1] && v[2] !== v[0] && v[0] * v[1] * v[2] <= 90 && v[0] > 1; }, [2, 2, 3]), u = v[0], k = v[1], a = sa * v[2], y = a * u, z = y * k, ans = String(f ? y : z);
+    let c = 0; for (let i = 0; i < (f ? u : u * k); i++) c += a;     /* 検算：x が 1 増える ごとに a ずつ 足す */
+    return {
+      text: 'y は x に 比例し、x = ' + (f ? u * k : u) + ' の とき y = ' + (f ? z : y) + '。x = ' + (f ? u : u * k) + ' の とき、y の 値を 求めよ。', form: 'y = □', answers: [ans],
+      fig: { type: 'table', head: ['x', String(u), String(u * k)], rows: [['y', f ? '？' : String(y), f ? String(z) : '？']] },
+      num: [c],
+      hint: 'x が 何倍に なったかを 見る。y も 同じだけ 変わる',
+      explain: [f ? 'x の ' + u * k + ' を ' + k + ' で わると ' + u : 'x は ' + u + ' から ' + u * k + ' で ' + k + '倍', f ? 'y も 同じ ように ' + z + ' ÷ ' + k + ' = ' + y + '。答えは y = ' + y : 'y も ' + k + '倍で ' + y + ' × ' + k + ' = ' + z + '。答えは y = ' + z],
+      mistakes: U.mistakes([ans], [{ answers: [String(f ? z - (u * k - u) : y + (u * k - u))], tag: 'prop-sub', msg: 'x に いくつ 足したかでは なく、何倍に なったかを 見直そう' }, { answers: [String(f ? z * k : y * (k + 1))], tag: 'prop-times', msg: '何倍か、どちらの 向きかを 見直そう' }])
+    };
+  }
+};
+
 /* ==================== ひれいの森 2階 ==================== */
 
 /* ---- はんぴれいハンミョウ ---- */
@@ -428,6 +445,23 @@ types['hj-inv-a'] = {
       hint: '反比例では、x と y を かけた 数が いつも 同じ',
       explain: ['y = {a/x} なので、a は x と y を かけた 数', 'a = ' + p + ' × ' + B + ' = ' + a + ' なので、答えは a = ' + a],
       mistakes: U.mistakes([ans], M)
+    };
+  }
+};
+
+types['hj-inv-val'] = {
+  name: '反比例の式からyを求める', level: 2,
+  gen: function (R) {
+    /* 場面 0：式だけ 1：水を 分ける 2：長方形。n = a は 九九の 答え */
+    const s = R.pick([0, 0, 0, 0, 1, 2]), g = s ? [1, 1] : R.pick([[1, 1], [1, 1], [1, -1], [1, -1], [-1, 1], [-1, -1]]), v = pickUntil(function () { return [R.int(2, 9), R.int(2, 9)]; }, function (v) { return v[0] !== v[1]; }, [6, 4]);
+    const x = g[1] * v[0], a = g[0] * v[0] * v[1], y = a / x, ans = String(y), B = x < 0 ? '(' + x + ')' : String(x), F = (a < 0 ? '-' : '') + '{' + Math.abs(a) + '/x}';
+    let f = null; for (let i = -9; i <= 9; i++) if (i * x === a) f = i;     /* 検算：x と かけて a に なる 数を さがす */
+    return {
+      text: ['', '水を xこの コップに 同じ 量ずつ 分けると、1こ分は ydL。', '面積が ' + a + 'cm^2 の 長方形の たてを xcm、よこを ycm と する。'][s] + 'y = ' + F + ' で、x = ' + x + ' の とき、y の 値を 求めよ。', form: 'y = □', answers: [ans],
+      num: [f],
+      hint: F + ' は、' + a + ' を x で わる こと',
+      explain: ['x の 所に ' + x + ' を 入れると、y = ' + a + ' ÷ ' + B, a + ' ÷ ' + B + ' = ' + y + ' なので、答えは y = ' + y],
+      mistakes: U.mistakes([ans], [{ answers: [String(-y)], tag: 'sign', msg: 'わり算の 答えの 符号を 見直そう' }, { answers: [String(a * x)], tag: 'inv-times', msg: 'かけるのか、わるのかを 見直そう' }, { answers: [String(a - x)], tag: 'inv-sub', msg: 'ひき算に なって いないか 見直そう' }])
     };
   }
 };
@@ -672,6 +706,22 @@ types['hj-linear-dy'] = {
   }
 };
 
+types['hj-linear-b'] = {
+  name: '通る点から切片を求める', level: 2,
+  gen: function (R) {
+    const v = pickUntil(function () { return [R.pick([1, 1, -1]) * R.int(2, 6), R.pick([1, 1, -1]) * R.int(1, 5), R.pick([1, -1]) * R.int(1, 9)]; }, function (v) { const e = v[0] * v[1], y = e + v[2]; return y !== 0 && y !== v[2] && Math.abs(y) <= 25 && y !== v[1] && e + y !== v[2]; }, [3, 2, 4]), a = v[0], x = v[1], b = v[2], e = a * x, y = e + b, ans = String(b), s = R.chance(0.5);
+    let f = y; for (let i = 0; i < Math.abs(x); i++) f -= x > 0 ? a : -a;     /* 検算：点から 1ずつ もどって、x = 0 の ときの y を 見る */
+    const X = x < 0 ? '(' + x + ')' : String(x);
+    return {
+      text: s ? '直線 y = ' + a + 'x + b は、点 (' + x + ', ' + y + ') を 通る。b の 値を 求めよ。' : 'y = ' + a + 'x + b で、x = ' + x + ' の とき y = ' + y + '。b の 値を 求めよ。', form: 'b = □', answers: [ans],
+      num: [f],
+      hint: 'x と y の 数を 式に 入れると、b だけが 残る',
+      explain: ['式に 入れると ' + y + ' = ' + a + ' × ' + X + ' + b', 'b = ' + y + (e < 0 ? ' + ' : ' - ') + Math.abs(e) + ' = ' + b + ' なので、答えは b = ' + b],
+      mistakes: U.mistakes([ans], [{ answers: [String(y + e)], tag: 'move-sign', msg: '= を こえて 動かした 数の 符号を 見直そう' }, { answers: [String(y)], tag: 'b-as-y', msg: 'x が 0 の ときの y に なって いるか 見直そう' }, { answers: [String(y - a)], tag: 'b-one', msg: a + 'x は、' + a + ' と x の かけ算に なって いるか 見直そう' }])
+    };
+  }
+};
+
 /* ==================== かたむきの洞窟 ボス用 ==================== */
 
 /* ---- 洞窟の登山家ナナメール ---- */
@@ -796,6 +846,22 @@ types['hj-para-a'] = {
   }
 };
 
+types['hj-para-x'] = {
+  name: 'y = ax² のxの値', level: 1,
+  gen: function (R) {
+    /* 場面 0：式だけ 1：坂の ボール 2：正方形の タイル。y は 200 まで */
+    const s = R.pick([0, 0, 0, 1, 2]), h = s === 0 && R.chance(0.3) ? -1 : 1, v = pickUntil(function () { return [R.int(1, 6), R.int(2, 10)]; }, function (v) { return v[0] * v[1] * v[1] <= 200 && v[0] !== v[1] && (s !== 2 || v[0] > 1); }, [2, 3]), m = v[0], x = v[1], a = h * m, q = x * x, y = a * q, ans = String(x), E = 'y = ' + (a === 1 ? '' : a === -1 ? '-' : a) + 'x^2';
+    let f = 0; for (let i = 1, t = y / a; t > 0; i += 2) { t -= i; f++; }     /* 検算：き数を 順に ひいて いく 回数 */
+    return {
+      text: [E + ' で、y = ' + y + ' に なる 正の 数 x を 求めよ。', '坂を ころがる ボールが、x秒間に ym 進む。' + E + ' で、y = ' + y + ' に なるのは、x が いくつの ときか。', '1辺が xcm の 正方形の タイルを ' + m + 'まい しくと、広さは ycm^2。' + E + ' で、y = ' + y + ' の とき、x の 値を 求めよ。'][s], form: 'x = □', answers: [ans],
+      num: [f],
+      hint: '先に x^2 が いくつかを 出す。つぎに、2乗して その 数に なる 数を さがす',
+      explain: [m === 1 && h === 1 ? 'x^2 = ' + q : 'x^2 = ' + y + ' ÷ ' + (a < 0 ? '(' + a + ')' : a) + ' = ' + q, x + ' × ' + x + ' = ' + q + ' なので、答えは x = ' + x],
+      mistakes: U.mistakes([ans], [{ answers: [String(q)], tag: 'para-no-root', msg: 'x^2 の 値で 止まって いないか 見直そう' }, q % 2 === 0 ? { answers: [String(q / 2)], tag: 'sq-double', msg: '2 で わるのでは なく、2乗して なる 数を さがしたか 見直そう' } : null])
+    };
+  }
+};
+
 /* ==================== ほうぶつの塔 2階 ==================== */
 
 /* ---- ほうぶつセンザンコウ ---- */
@@ -843,6 +909,22 @@ types['hj-para-rate-step'] = {
       hint: 'y が 変わった ぶんを、x が 増えた ぶんで わる',
       explain: ['x は ' + d + ' 増えて、y は ' + z + ' - ' + S(y) + ' = ' + (z - y) + ' 変わる', (z - y) + ' ÷ ' + d + ' = ' + m + ' なので、答えは ' + m],
       mistakes: U.mistakes([ans], M.slice(0, 3))
+    };
+  }
+};
+
+types['hj-para-width'] = {
+  name: '曲線のひらき方をくらべる', level: 2,
+  gen: function (R) {
+    /* 前の 数の、符号を 取った 大きさが いちばん 大きい ものが、いちばん せまい。半分くらいは、答えの 前の 数が マイナス（数の 大小だけで 選ぶと まちがえる） */
+    const P = R.shuffle([[0.25, '{1/4}'], [0.5, '{1/2}'], [1, ''], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [8, '8']]).slice(0, 3).map(function (p) { return { k: p[0], g: R.chance(0.5) ? 1 : -1, s: p[1] }; });
+    const S = P.slice().sort(function (p, q) { return q.k - p.k; }), w = S[0], E = function (p) { return 'y = ' + (p.g < 0 ? '-' : '') + p.s + 'x^2'; }, V = function (p) { return p.s || '1'; };
+    return {
+      text: 'つぎの 3つの グラフの 中で、ひらき方が いちばん せまい ものは どれか。', expr: P.map(E).join('、'),
+      choices: P.map(function (p) { return p === w ? { text: E(p), ok: true } : { text: E(p), tag: p === S[2] ? 'para-width-rev' : 'para-width', msg: p === S[2] ? '前の 数が 大きいと、せまく なるのか どうかを 見直そう' : '+ と - を 外して、数の 大きさだけを くらべよう' }; }), cols: 1,
+      verify: function () { const d = P.map(function (p) { return Math.sqrt(4 / p.k); }), i = P.indexOf(w); return d.every(function (x, j) { return j === i || x > d[i]; }); },     /* 検算：もとから 4 だけ はなれた 高さでの はばを くらべる */
+      hint: 'x^2 の 前の 数の、符号を 外した 大きさを くらべる',
+      explain: ['符号を 外した 大きさは、' + P.map(V).join('、'), '大きいほど、ひらき方は せまい。答えは ' + E(w)]
     };
   }
 };
@@ -1057,6 +1139,22 @@ types['hj-prob-one'] = {
       hint: '起こり方は 全部で いくつか。その うち、当てはまるのは いくつか',
       explain: ['起こり方は 全部で ' + n + '通り。当てはまるのは ' + (A.length > 0 && A.length <= 6 ? A.join('、') + ' の ' : '') + k + '通り', (ans === k + '/' + n ? '{' + k + '/' + n + '} は もう 約分できないので' : '{' + k + '/' + n + '} を 約分して') + '、答えは ' + U.am(ans)],
       mistakes: U.mistakes([ans], M)
+    };
+  }
+};
+
+types['hj-prob-count'] = {
+  name: '確率からまい数を求める', level: 2,
+  gen: function (R) {
+    /* 場面 0：くじ 1：玉 2：カード。確率 p/q から 数を もどす。t … 全部の 数 */
+    const s = R.int(0, 2), v = pickUntil(function () { return [R.pick([[1, 2], [1, 3], [2, 3], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [1, 6], [5, 6], [1, 10], [3, 10]]), R.int(2, 10)]; }, function (v) { return v[0][1] * v[1] <= 50 && v[0][1] * v[1] >= 8 && v[0][0] * 2 !== v[0][1] + 0; }, [[1, 4], 5]), p = v[0][0], q = v[0][1], t = q * v[1], k = p * v[1], ans = String(k), F = '{' + p + '/' + q + '}';
+    let c = 0; for (let i = 0; i < t; i++) if (i % q < p) c++;     /* 検算：q こずつに 分けて、p こずつ 数える */
+    return {
+      text: ['くじが ' + t + 'まい あり、その 中に 当たりが ある。1まい 引いて、当たりが 出る 確率は ' + F + '。当たりは 何まい あるか。', 'ふくろに 玉が ' + t + 'こ 入って いる。1こ 取り出して 赤い 玉が 出る 確率は ' + F + '。赤い 玉は 何こ あるか。', 'カードが ' + t + 'まい ある。1まい 引いて、星の カードが 出る 確率は ' + F + '。星の カードは 何まい あるか。'][s], form: s === 1 ? '□ こ' : '□ まい', answers: [ans],
+      num: [c],
+      hint: '全部の ' + t + ' を、分母の 数で 同じ 大きさに 分ける',
+      explain: [t + ' ÷ ' + q + ' = ' + v[1] + ' で、1つ分は ' + v[1], p === 1 ? 'その 1つ分なので、答えは ' + k : 'その ' + p + 'つ分で ' + v[1] + ' × ' + p + ' = ' + k + '。答えは ' + k],
+      mistakes: U.mistakes([ans], [{ answers: [String(t - k)], tag: 'prob-rest', msg: '当てはまらない 方の 数を 答えて いないか 見直そう' }, { answers: [String(v[1])], tag: 'prob-one-part', msg: '1つ分で 止まって いないか 見直そう' }, { answers: [String(q)], tag: 'prob-den', msg: '分母の 数を そのまま 答えて いないか 見直そう' }])
     };
   }
 };
@@ -1440,6 +1538,17 @@ const otehon = {
       { head: 'y = -3x で x = -5 なら', e: 'y = -3 × (-5) = 15', t: 'マイナスが 2つなので プラス', fig: null }],
     next: 'かくれた 記号を 思い出そう'
   },
+  'hj-prop-table': {
+    title: '表で 何倍かを 見る',
+    think: ['比例は、x が 2倍、3倍に なると、y も 2倍、3倍に なる 関係。', '表を 横に 見て、x が 何倍に なったかを さがす。'],
+    q: 'y は x に 比例し、x = 2 の とき y = 8。x = 6 の とき、y の 値を 求めよ。', fig: { type: 'grid', cols: 2, rows: [['2', '6'], ['8', '']], side: ['x', 'y'] },
+    steps: [
+      { e: '6 ÷ 2 = 3', t: 'x は 2 から 6 で、3倍', fig: { type: 'grid', cols: 2, rows: [['2', '6'], ['8', '']], side: ['x', 'y'], go: [[0, 0, '× 3']] } },
+      { e: 'y = 8 × 3 = 24', t: 'y も 3倍に する', fig: { type: 'grid', cols: 2, rows: [['2', '6'], ['8', '24']], side: ['x', 'y'], go: [[0, 0, '× 3'], [1, 0, '× 3']] } }],
+    ans: 'y = 24',
+    after: [{ head: 'x = 6 の とき y = 24 で、x = 2 なら', e: '24 ÷ 3 = 8', t: '右から 左へは、同じ 数で わる', fig: null }],
+    next: 'x は 何倍に なったかな'
+  },
   'hj-inv-a': {
     title: 'かけた 数は 同じ',
     think: ['反比例は、x が 2倍に なると、y が 半分に なる 関係。', 'x と y を かけると、いつも 同じ 数に なる。その 数が a。'],
@@ -1452,6 +1561,18 @@ const otehon = {
     after: [
       { head: 'x = -2 の とき y = 7 なら', e: 'a = -2 × 7 = -14', t: '符号が ちがう かけ算は マイナス', fig: null }],
     next: '形は ちがっても、広さは 同じ'
+  },
+  'hj-inv-val': {
+    title: 'x で わる',
+    think: ['{12/x} は、12 を x で わる こと。', 'x が 大きく なるほど、y は 小さく なる。'],
+    q: 'y = {12/x} で、x = 4 の とき、y の 値を 求めよ。', fig: null,
+    steps: [
+      { e: 'y = 12 ÷ 4', t: 'x の 所に 4 を 入れる' },
+      { e: 'y = 3', t: '12 を 4つに 分けた 1つ分' },
+      { e: '4 × 3 = 12', t: 'たしかめ。x と y を かけると、もとの 12。y は 3' }],
+    ans: 'y = 3',
+    after: [{ head: 'x = -4 なら', e: '12 ÷ (-4) = -3', t: '符号が ちがう わり算は マイナス' }],
+    next: '何を 何で わるのかな'
   },
   'hj-coord-read': {
     title: '点の 場所を 書く',
@@ -1567,6 +1688,18 @@ const otehon = {
       { head: 'y = -4x + 3 で x が 2 増えるなら', e: '-4 × 2 = -8', t: 'y は 8 へる。だから -8 と 書く', fig: null }],
     next: '1回ぶんを、何回 足すかな'
   },
+  'hj-linear-b': {
+    title: '分かって いる 点を 入れる',
+    think: ['直線が 点を 通るとは、その 点の x と y が 式に 合う こと。', 'x と y に 数を 入れると、分からないのは b だけに なる。'],
+    q: '直線 y = 3x + b は、点 (2, 10) を 通る。', fig: null,
+    steps: [
+      { e: '10 = 3 × 2 + b', t: 'x に 2、y に 10 を 入れる' },
+      { e: '10 = 6 + b', t: '3 × 2 = 6' },
+      { e: 'b = 10 - 6 = 4', t: '両方から 6 を ひく' }],
+    ans: 'b = 4',
+    after: [{ head: 'y = -2x + b が (3, 1) を 通る なら', e: 'b = 1 + 6 = 7', t: '-2 × 3 = -6。両方に 6 を 足す' }],
+    next: 'x と y は どの 数かな'
+  },
   'hj-linear-two': {
     title: '先に 傾き、次に 切片',
     think: ['傾き a は、y の 増え方を、x の 増え方で わる。', '切片 b は、片方の 点の x と y を 式に 入れて 求める。'],
@@ -1627,6 +1760,19 @@ const otehon = {
       { head: 'x = -2 の とき y = -20 なら', e: 'a = -20 ÷ 4 = -5', t: '(-2)^2 = 4 なので、4 で わる', fig: null }],
     next: 'わる 前に、x を 2乗しよう'
   },
+  'hj-para-x': {
+    title: 'y から x に もどる',
+    think: ['2x^2 は、x を 2乗して、2 を かけた もの。逆に もどれば よい。', '先に 2 で わる。つぎに、2乗して その 数に なる 数を さがす。'],
+    q: 'y = 2x^2 で、y = 32 に なる 正の 数 x を 求めよ。', fig: null,
+    steps: [
+      { e: '32 = 2 × x^2', t: 'y の 所に 32 を 入れる' },
+      { e: 'x^2 = 32 ÷ 2 = 16', t: '2 で わると、x^2 が 出る' },
+      { e: '4 × 4 = 16', t: '2乗して 16 に なる 正の 数は 4' },
+      { e: 'x = 4', t: '8 では ない。2つ かけて 16 に なる 数' }],
+    ans: 'x = 4',
+    after: [{ head: 'y = -3x^2 で y = -27 なら', e: 'x^2 = -27 ÷ (-3) = 9', t: 'x は 3' }],
+    next: 'まず、x^2 は いくつかな'
+  },
   'hj-para-dir': {
     title: '点を ならべて 見る',
     think: ['x に -2、-1、0、1、2 を 入れて、点を ならべると 形が 見える。', 'x^2 が あると 曲線。前が プラスなら 上に、マイナスなら 下に 開く。'],
@@ -1653,6 +1799,17 @@ const otehon = {
     after: [
       { head: 'y が -1 から -16 まで 変わるなら', e: '-16 - (-1) = -15', t: '3 で わると -5。へるので マイナス', fig: null }],
     next: 'x と y の 増え方を 見よう'
+  },
+  'hj-para-width': {
+    title: '前の 数で ひらき方が 決まる',
+    think: ['y = ax^2 の グラフは、前の 数が 大きいほど、すぐに 高く なる。', 'すぐに 高く なると、曲線は せまく なる。+ と - は 向きだけ。'],
+    q: 'y = 2x^2、y = -5x^2、y = {1/2}x^2', fig: null,
+    steps: [
+      { e: '2', t: 'y = 2x^2 の 大きさは 2' },
+      { e: '5', t: 'y = -5x^2 は、- を 外して 5' },
+      { e: '{1/2}', t: 'y = {1/2}x^2 は {1/2}。いちばん 大きいのは 5' }],
+    ans: 'y = -5x^2',
+    next: '符号を 外して くらべよう'
   },
   'hj-para-range': {
     title: '高い 所と 低い 所',
@@ -1750,6 +1907,17 @@ const otehon = {
     after: [
       { head: '赤い 玉 2こ、白い 玉 5こなら', e: '2 + 5 = 7', t: '赤が 出る 確率の 下は 5 でなく 7', fig: ball(['', '', '', '', '', '', ''], { over: null, under: null, box: [[0, 6]], c: 'rrwwwww' }) }],
     next: '全部で 何通り あるかな'
+  },
+  'hj-prob-count': {
+    title: '確率から 数を もどす',
+    think: ['確率 {1/4} は、全部を 4つに 分けた 1つ分と いう こと。', 'だから、全部の 数を 分母で わると、1つ分が 分かる。'],
+    q: 'くじが 20まい あり、その 中に 当たりが ある。1まい 引いて、当たりが 出る 確率は {1/4}', fig: { type: 'bars', bars: [{ g: ['....'], under: [] }] },
+    steps: [
+      { e: '20 ÷ 4 = 5', t: '20まいを 4つに 分けると、5まいずつ', fig: { type: 'bars', bars: [{ g: ['....'], under: [[0.5, '5'], [1.5, '5'], [2.5, '5'], [3.5, '5']] }] } },
+      { e: '5 × 1 = 5', t: '当たりは、その 1つ分', fig: { type: 'bars', bars: [{ g: ['y...'], box: [0, 1], under: [[0.5, '5'], [1.5, '5'], [2.5, '5'], [3.5, '5']] }] } }],
+    ans: '5 まい',
+    after: [{ head: '確率が {3/4} なら', e: '5 × 3 = 15', t: '1つ分の 5まいが 3つ', fig: null }],
+    next: '1つ分は いくつかな'
   },
   'hj-prob-dice2': {
     title: '表で 数える',
@@ -2341,8 +2509,8 @@ const enemies = {
   buta: foe('ひとつぶんブタ', 'hj-buta', ['hj-unit-rate', 'hj-speed-unit']),
   itachi: foe('ならしイタチ', 'hj-itachi', ['hj-mean']),
   // ひれいの森
-  hireuo: foe('ひれいヒレウオ', 'hj-hireuo', ['hj-prop-a', 'hj-prop-val'], { level: 2, hp: 1, atk: 1 }),
-  hanmyou: foe('はんぴれいハンミョウ', 'hj-hanmyou', ['hj-inv-a'], { level: 2, hp: 1, atk: 1 }),
+  hireuo: foe('ひれいヒレウオ', 'hj-hireuo', ['hj-prop-a', 'hj-prop-val', 'hj-prop-table'], { level: 2, hp: 1, atk: 1 }),
+  hanmyou: foe('はんぴれいハンミョウ', 'hj-hanmyou', ['hj-inv-a', 'hj-inv-val'], { level: 2, hp: 1, atk: 1 }),
   hyou: foe('ざひょうヒョウ', 'hj-hyou', ['hj-coord-read'], { level: 3, hp: 1.2, atk: 1 }),
   hireijirou: { name: '森の川番ヒレイジロウ', sprite: 'hj-b-mori3', boss: true, level: 5, hp: 6, atk: 1.2, line: 'おれは 川番ヒレイジロウ。片方が 2倍なら、もう片方も 2倍。この 流れに ついて来い!',
     winLine: 'たいした もんだ! おれの 流れに、ぴったり ついて 来たな。水車も 回るぞ。さあ、通れ!',
@@ -2351,22 +2519,22 @@ const enemies = {
   // かたむきの洞窟(キツネと ザカナは 1階と 2階で 出す 型が ちがう。下の dungeons の types)
   kitsune: foe('かたむキツネ', 'hj-kitsune', ['hj-linear-dir', 'hj-linear-rate'], { level: 3, hp: 1, atk: 1 }),
   perikan: foe('せっぺんペリカン', 'hj-perikan', ['hj-linear-read'], { level: 4, hp: 1.2, atk: 1 }),
-  zakana: foe('のぼりザカナ', 'hj-zakana', ['hj-linear-graph', 'hj-linear-dy'], { level: 5, hp: 1.3, atk: 1 }),
+  zakana: foe('のぼりザカナ', 'hj-zakana', ['hj-linear-graph', 'hj-linear-dy', 'hj-linear-b'], { level: 5, hp: 1.3, atk: 1 }),
   nanameeru: { name: '洞窟の登山家ナナメール', sprite: 'hj-b-doukutsu3', boss: true, level: 6, hp: 6, atk: 1.2, line: 'わたしは 登山家ナナメール。右へ 1歩で 何段 上がるか、そこから 道が 決まるのさ!',
     winLine: 'おみごと! 1歩ごとの 上がり方を 読めば、頂上まで 見通せるのさ。さあ、この 道を 行きたまえ',
     item: '「ななめ どいの 水車」が 回り出した! はじめの 水に、1回ごとに 同じ 量の 水が 足されて いく。',
     types: ['hj-linear-two', 'hj-linear-cross'] },
   // ほうぶつの塔(センザンコウも 階で 型が ちがう)
   senzankou: foe('ほうぶつセンザンコウ', 'hj-senzankou', ['hj-para-val', 'hj-para-dir'], { level: 8, hp: 1.2, atk: 1 }),
-  hitode: foe('ひらきヒトデ', 'hj-hitode', ['hj-para-a'], { level: 8, hp: 1.2, atk: 1 }),
-  kawasemi: foe('へんかカワセミ', 'hj-kawasemi', ['hj-para-rate-step'], { level: 9, hp: 1.3, atk: 1 }),
+  hitode: foe('ひらきヒトデ', 'hj-hitode', ['hj-para-a', 'hj-para-x'], { level: 8, hp: 1.2, atk: 1 }),
+  kawasemi: foe('へんかカワセミ', 'hj-kawasemi', ['hj-para-rate-step', 'hj-para-width'], { level: 9, hp: 1.3, atk: 1 }),
   houbutsumaru: { name: '塔の花火師ホウブツマル', sprite: 'hj-b-tou3', boss: true, level: 11, hp: 6, atk: 1.2, line: 'あたしは 花火師ホウブツマル。x が マイナスでも、2乗すれば プラス。夜空に 曲線を えがくよ!',
     winLine: 'たまやあ! マイナスも プラスも、きれいに 花を さかせたねえ。いい ものを 見せて もらったよ。お通り!',
     item: '「水はねの 水車」が 回り出した! 速さが 2倍なら、水は 4倍の 高さまで はねて、曲線を えがく。',
     types: ['hj-para-range', 'hj-para-rate'] },
   // かたよりの神殿(ダチョウも 階で 型が ちがう)
   chiitaa: foe('ちゅうおうチーター', 'hj-chiitaa', ['hj-median', 'hj-class-val'], { level: 12, hp: 1.2, atk: 1 }),
-  dachou: foe('たまたまダチョウ', 'hj-dachou', ['hj-rel-freq', 'hj-prob-one'], { level: 13, hp: 1.3, atk: 1 }),
+  dachou: foe('たまたまダチョウ', 'hj-dachou', ['hj-rel-freq', 'hj-prob-one', 'hj-prob-count'], { level: 13, hp: 1.3, atk: 1 }),
   azarashi: foe('はこひげアザラシ', 'hj-azarashi', ['hj-quartile-box'], { level: 14, hp: 1.3, atk: 1 }),
   hakohige: { name: '神殿のハコヒゲ仙人', sprite: 'hj-b-shinden3', boss: true, level: 16, hp: 6, atk: 1.2, line: 'わしは ハコヒゲ仙人。まずは 小さい順に 並べるのじゃ。まん中が 見えれば、全体も 見えるぞ!',
     winLine: 'ほっほっ、あっぱれじゃ。ばらばらの 数も、並べれば 語り出す。もやも 晴れたぞ。通るが よい',
@@ -2576,7 +2744,7 @@ const dungeons = {
     bossSign: '【この先 川番の 小屋】先に 求める a に 注目。体力を 回復して 進もう。' },
   katamuki: { name: 'かたむきの洞窟', unit: 'x の 前の 数と、うしろの 数に 注目。道中は 暗算で 進めます。', level: 3, theme: 'doukutsu3', boss: 'nanameeru',
     floors: [{ enemies: ['kitsune', 'perikan', 'zakana'], types: { kitsune: ['hj-linear-dir'], zakana: ['hj-linear-graph'] } },
-      { enemies: ['kitsune', 'zakana'], types: { kitsune: ['hj-linear-rate'], zakana: ['hj-linear-dy'] }, sign: '【2階】ここからは 変わり方。x が いくつ 増えたかに 注目。' }],
+      { enemies: ['kitsune', 'zakana'], types: { kitsune: ['hj-linear-rate'], zakana: ['hj-linear-dy', 'hj-linear-b'] }, sign: '【2階】ここからは 変わり方。x が いくつ 増えたかに 注目。' }],
     bossSign: '【この先 登山家の テント】2つの 点と、2つの 式に 注目。体力を 回復して 進もう。' },
   houbutsu: { name: 'ほうぶつの塔', unit: '2乗する 数と、x^2 の 前の 数に 注目。道中は 暗算で 進めます。', level: 8, theme: 'tou3', boss: 'houbutsumaru',
     floors: [{ enemies: ['senzankou', 'hitode'], types: { senzankou: ['hj-para-val'] } },
@@ -2584,7 +2752,7 @@ const dungeons = {
     bossSign: '【この先 花火の 打ち上げ場】x の 範囲と、y の 変わり方に 注目。体力を 回復して 進もう。' },
   katayori: { name: 'かたよりの神殿', unit: 'まん中の 数と、全体の 数に 注目。道中は 暗算で 進めます。', level: 12, theme: 'shinden3', boss: 'hakohige',
     floors: [{ enemies: ['chiitaa', 'dachou'], types: { dachou: ['hj-rel-freq'] } },
-      { enemies: ['azarashi', 'dachou'], types: { dachou: ['hj-prob-one'] }, sign: '【2階】箱の はしと、起こり方が 全部で 何通りかに 注目。' }],
+      { enemies: ['azarashi', 'dachou'], types: { dachou: ['hj-prob-one', 'hj-prob-count'] }, sign: '【2階】箱の はしと、起こり方が 全部で 何通りかに 注目。' }],
     bossSign: '【この先 仙人の 庭】4つに 分ける 所と、6 × 6 の 表に 注目。体力を 回復して 進もう。' },
   suimon: { name: 'もやの水門', unit: '道中は 暗算で。変わる ものと、変わらない ものに 注目。', level: 18, theme: 'suimon', boss: 'henkaan',
     need: ['boss:hireijirou', 'boss:nanameeru', 'boss:houbutsumaru', 'boss:hakohige'],

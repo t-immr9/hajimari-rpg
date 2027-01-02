@@ -458,6 +458,26 @@ types['hj-lcm'] = {
   }
 };
 
+types['hj-common-mult'] = {
+  name: '公倍数を見つける', level: 1,
+  gen: function (R) {
+    /* a と b の 公倍数を 1つ、片方だけの 倍数を 1つずつ、どちらでも ない 数を 1つ ならべる。b は a の 倍数に しない */
+    const gcd = function (x, y) { return y ? gcd(y, x % y) : x; };
+    const v = pickUntil(function () { const a = R.int(2, 8), b = R.int(3, 9), l = a * b / gcd(a, b); return [a, b, l * R.int(1, 3)]; }, function (v) { return v[0] < v[1] && v[1] % v[0] !== 0 && v[2] >= 12 && v[2] <= 72; }, [6, 8, 48]);
+    const a = v[0], b = v[1], m = v[2], A = [], B = [], C = [];
+    for (let i = 11; i <= 75; i++) { const p = i % a === 0, q = i % b === 0; if (p && !q && i <= a * 12) A.push(i); if (q && !p && i <= b * 9) B.push(i); if (!p && !q) C.push(i); }
+    const x = R.pick(A), y = R.pick(B), z = R.pick(C), list = [m, x, y, z].sort(function (s, t) { return s - t; }), ans = String(m);
+    const chk = list.filter(function (n) { let p = 0, q = 0; for (let i = a; i <= n; i += a) p = i; for (let i = b; i <= n; i += b) q = i; return p === n && q === n; });     /* 検算：a ずつ、b ずつ 足して、ちょうど なるか */
+    return {
+      text: list.join('、') + ' の 中で、' + a + ' と ' + b + ' の 公倍数は どれか。その 数を 答えよ。', form: '□', answers: [ans],
+      num: [chk.length === 1 ? chk[0] : -1],
+      hint: a + ' でも ' + b + ' でも わり切れる 数を さがす',
+      explain: [m + ' ÷ ' + a + ' = ' + m / a + '、' + m + ' ÷ ' + b + ' = ' + m / b, '両方で わり切れるのは ' + m + ' だけなので、答えは ' + m],
+      mistakes: U.mistakes([ans], [{ answers: [String(x)], tag: 'mult-one', msg: x + ' が ' + b + ' でも わり切れるか 確かめよう' }, { answers: [String(y)], tag: 'mult-one', msg: y + ' が ' + a + ' でも わり切れるか 確かめよう' }, { answers: [String(z)], tag: 'mult-none', msg: z + ' が ' + a + ' で わり切れるか 確かめよう' }])
+    };
+  }
+};
+
 types['hj-prime-find'] = {
   name: '素数を見つける', level: 2,
   gen: function (R) {
@@ -496,6 +516,25 @@ types['hj-factorize-exp'] = {
       mistakes: U.mistakes([ans], [
         { answers: [String(Math.pow(p, k))], tag: 'exp-value', msg: '指数で なく、かけた 答えを 書いていないか 見直そう' },
         { answers: [String(k - 1)], tag: 'exp-count', msg: p + ' で 何回 わり切れるか、もう一度 数えよう' }])
+    };
+  }
+};
+
+types['hj-factorize-back'] = {
+  name: '素因数分解からもとの数', level: 2,
+  gen: function (R) {
+    /* v = [素数, 指数, 残りの 数…]。もとの 数は 90 まで */
+    const v = R.pick([[2, 2, 3], [2, 2, 5], [2, 2, 7], [2, 2, 11], [2, 3, 3], [2, 3, 5], [2, 3, 7], [2, 4, 3], [2, 4, 5], [3, 2, 2], [3, 2, 5], [3, 2, 7], [3, 3, 2], [5, 2, 2], [5, 2, 3], [2, 2, 3, 5], [2, 2, 3, 7], [3, 2, 2, 5], [2, 5, 1], [3, 4, 1]]);
+    const p = v[0], k = v[1], W = v.slice(2).filter(function (x) { return x > 1; }), P = Math.pow(p, k), r = W.reduce(function (s, x) { return s * x; }, 1), N = P * r, ans = String(N);
+    const F = W.map(function (x) { return [x, String(x)]; }).concat([[p, p + '^' + k]]).sort(function (s, t) { return s[0] - t[0]; }).map(function (x) { return x[1]; }).join(' × ');
+    let n = 1; for (let i = 0; i < k; i++) { let s = 0; for (let j = 0; j < p; j++) s += n; n = s; } let c = 0; for (let i = 0; i < n; i++) c += r;     /* 検算：かけ算を 足し算で する */
+    const E = []; for (let i = 0; i < k; i++) E.push(p);
+    return {
+      text: 'ある 数を 素因数分解すると、つぎの ように なった。もとの 数を 求めよ。', expr: F, form: '□', answers: [ans],
+      num: [c],
+      hint: '先に ' + p + '^' + k + ' を 計算する。' + p + ' を ' + k + 'つ かける',
+      explain: W.length ? [p + '^' + k + ' = ' + E.join(' × ') + ' = ' + P, [P].concat(W).join(' × ') + ' = ' + N + ' なので、答えは ' + N] : [p + '^' + k + ' は、' + p + ' を ' + k + 'つ かけた 数', E.join(' × ') + ' = ' + N + ' なので、答えは ' + N],
+      mistakes: U.mistakes([ans], [{ answers: [String(p * k * r)], tag: 'pow-times', msg: p + '^' + k + ' は ' + p + ' × ' + k + ' では ない。' + p + ' を ' + k + 'つ かけたか 見直そう' }, { answers: [String(p * r)], tag: 'pow-forget', msg: '指数の ' + k + ' を 使ったか 見直そう' }, r > 1 ? { answers: [String(P)], tag: 'factor-left', msg: 'まだ かけて いない 数が ないか 見直そう' } : null])
     };
   }
 };
@@ -1025,6 +1064,17 @@ const otehon = {
     ans: '12',
     next: '大きい 方の 倍数から 言って みよう'
   },
+  'hj-common-mult': {
+    title: '公倍数を 見つける',
+    think: ['倍数は、その 数の 段に 出てくる 数。わり切れるかで 分かる。', '公倍数は、両方の 段に 出てくる 数。だから、両方で わり切れる。'],
+    q: '16、24、27、42 の 中で、6 と 8 の 公倍数', fig: { type: 'grid', cols: 4, rows: [['', '', '', ''], ['', '', '', '']], head: ['16', '24', '27', '42'], side: ['6 で', '8 で'] },
+    steps: [
+      { e: '24 ÷ 6 = 4', t: '6 で わり切れるのは 24 と 42', fig: { type: 'grid', cols: 4, rows: [['×', '4', '×', '7'], ['', '', '', '']], head: ['16', '24', '27', '42'], side: ['6 で', '8 で'] } },
+      { e: '24 ÷ 8 = 3', t: '8 で わり切れるのは 16 と 24', fig: { type: 'grid', cols: 4, rows: [['×', '4', '×', '7'], ['2', '3', '×', '×']], head: ['16', '24', '27', '42'], side: ['6 で', '8 で'] } },
+      { e: '24', t: '両方で わり切れるのは 24 だけ', fig: { type: 'grid', cols: 4, rows: [['×', '4', '×', '7'], ['2', '3', '×', '×']], head: ['16', '24', '27', '42'], side: ['6 で', '8 で'], fill: { '0,1': 'y', '1,1': 'y' }, box: [[0, 1, 1, 1]] } }],
+    ans: '24',
+    next: '両方で わって みよう'
+  },
   'hj-prime-find': {
     title: '素数を さがす',
     think: ['素数は、1 と その 数でしか わり切れない 数。1 は 素数では ない。', 'ほかの 数で わり切れたら、素数では ない。3、5、7 の 順に わる。'],
@@ -1050,6 +1100,17 @@ const otehon = {
     after: [
       { head: '素数が 1種類なら', e: '16 = 2 × 2 × 2 × 2 = 2^{4}', t: '2 を 4つ かけるので、指数は 4', fig: {type: 'grid', cols: 4, rows: [['16', '8', '4', '2'], ['2', '2', '2', '2']], go: [[0, 0, ''], [0, 1, ''], [0, 2, '']], fill: {'1,0':'y', '1,1':'y', '1,2':'y', '1,3':'y'}, box: [[1, 0, 1, 3]], label: '2^{4}'} }],
     next: '何回 わり切れるかを 数えよう'
+  },
+  'hj-factorize-back': {
+    title: 'もとの 数に もどす',
+    think: ['素因数分解の 逆。かけ算を すれば、もとの 数に もどる。', '3^{2} は 3 × 3。先に ここを 計算する。'],
+    q: '2 × 3^2', fig: { type: 'grid', cols: 3, rows: [['2', '3', '3'], ['', '', '']] },
+    steps: [
+      { e: '3^2 = 3 × 3 = 9', t: '3 を 2つ かける', fig: { type: 'grid', cols: 3, rows: [['2', '3', '3'], ['2', '9', '']], box: [[0, 1, 0, 2]] } },
+      { e: '2 × 9 = 18', t: '残りの 2 も かける', fig: { type: 'grid', cols: 3, rows: [['2', '3', '3'], ['2', '9', '']], box: [[1, 0, 1, 1]], label: '18' } }],
+    ans: '18',
+    after: [{ head: '2^2 × 3 × 5 なら', e: '4 × 3 × 5 = 60', t: '2^2 は 4。全部 かける', fig: null }],
+    next: '指数の ある 所から 計算しよう'
   },
   'hj-factorize-full': {
     title: '指数が 2つの 素因数分解',
@@ -1858,9 +1919,9 @@ const enemies = {
   risu: foe('くりさがリス', 'hj-risu', ['hj-int-sub', 'hj-dec-add']),
   ari: foe('あまりアリ', 'hj-ari', ['hj-div-rem']),
   // ばいすうの森
-  batta: foe('ばいすうバッタ', 'hj-batta', ['hj-gcd', 'hj-lcm'], { level: 2, hp: 1, atk: 1 }),
+  batta: foe('ばいすうバッタ', 'hj-batta', ['hj-gcd', 'hj-lcm', 'hj-common-mult'], { level: 2, hp: 1, atk: 1 }),
   kinoko: foe('そすうキノコ', 'hj-kinoko', ['hj-prime-find'], { level: 3, hp: 1.2, atk: 1 }),
-  minomushi: foe('ばらばらミノムシ', 'hj-minomushi', ['hj-factorize-exp'], { level: 3, hp: 1.2, atk: 1 }),
+  minomushi: foe('ばらばらミノムシ', 'hj-minomushi', ['hj-factorize-exp', 'hj-factorize-back'], { level: 3, hp: 1.2, atk: 1 }),
   koubaisuke: { name: '森の頭領コウバイスケ', sprite: 'hj-b-mori', boss: true, level: 5, hp: 6, atk: 1.2, line: 'わしは 森の頭領コウバイスケ。大きな 数も、素数まで ばらせば こわくないぞ!',
     winLine: 'みごとな ばらしっぷりじゃ! 森の 奥まで 見通せるわい。さあ、通るが よい',
     item: '「そろい目の 船板」を 手に 入れた! 2 ごとの 目と 3 ごとの 目が、6 で ぴたりと そろう。', types: ['hj-factorize-full', 'hj-lcm-word'] },
